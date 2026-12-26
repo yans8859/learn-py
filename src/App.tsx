@@ -1,0 +1,1963 @@
+import { useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, type ApiResponse } from "./api";
+import {
+  LEVELS,
+  PATTERNS,
+  PROBLEMS,
+  patternById,
+  problemsForPattern,
+  type ChoiceProblem,
+  type Pattern,
+  type Problem,
+  type ProgramProblem,
+} from "./data";
+import { normalizeOutput, runPython } from "./py";
+
+type Attempt = ApiResponse<typeof api, "getProgress">["attempts"][number];
+
+interface ProblemStatus {
+  attempts: number;
+  lastCorrect: boolean;
+  everCorrect: boolean;
+  lastAt: string;
+}
+
+type Route =
+  | { type: "home" }
+  | {
+      type: "pattern";
+      id: string;
+      returnProblemId?: string;
+      returnSeed?: number;
+    }
+  | { type: "problem"; id: string; seed: number };
+
+type Tab = "practice" | "patterns" | "summary" | "wrong";
+
+function buildStatus(attempts: Attempt[]): Map<string, ProblemStatus> {
+  const map = new Map<string, ProblemStatus>();
+  for (const a of attempts) {
+    const prev = map.get(a.problemId);
+    map.set(a.problemId, {
+      attempts: (prev?.attempts ?? 0) + 1,
+      lastCorrect: a.correct,
+      everCorrect: (prev?.everCorrect ?? false) || a.correct,
+      lastAt: a.createdAt,
+    });
+  }
+  return map;
+}
+
+export function App() {
+  const queryClient = useQueryClient();
+  const progress = useQuery({
+    queryKey: ["progress"],
+    queryFn: () => api.getProgress({}),
+  });
+  const [tab, setTab] = useState<Tab>("practice");
+  const [route, setRoute] = useState<Route>({ type: "home" });
+  const [saveError, setSaveError] = useState("");
+
+  const record = useMutation({
+    mutationFn: (args: {
+      problem: Problem;
+      correct: boolean;
+      answer: string;
+      viewedSolution: boolean;
+    }) =>
+      api.recordAttempt({
+        problemId: args.problem.id,
+        problemTitle: args.problem.title,
+        kind: args.problem.kind,
+        correct: args.correct,
+        answer: args.answer,
+        viewedSolution: args.viewedSolution,
+      }),
+    onSuccess: () => {
+      setSaveError("");
+      queryClient.invalidateQueries({ queryKey: ["progress"] });
+    },
+    onError: () =>
+      setSaveError("这次成绩没保存上，浏览器本地存储可能已满或被禁用。"),
+  });
+
+  const attempts = progress.data?.attempts ?? [];
+  const status = useMemo(() => buildStatus(attempts), [attempts]);
+  const mastered = PROBLEMS.filter((p) => status.get(p.id)?.lastCorrect);
+  const wrong = PROBLEMS.filter((p) => {
+    const s = status.get(p.id);
+    return s && !s.lastCorrect;
+  });
+  const attempted = PROBLEMS.filter((p) => status.has(p.id));
+  const correctAttempts = attempts.filter((a) => a.correct).length;
+  const accuracy =
+    attempts.length > 0
+      ? Math.round((correctAttempts / attempts.length) * 100)
+      : null;
+  const nextProblem =
+    PROBLEMS.find((p) => !status.has(p.id)) ?? wrong[0] ?? null;
+
+  const openProblem = (id: string, seed = 0) =>
+    setRoute({ type: "problem", id, seed });
+  const openPattern = (
+    id: string,
+    returnProblemId?: string,
+    returnSeed?: number,
+  ) => setRoute({ type: "pattern", id, returnProblemId, returnSeed });
+  const openWrongRedo = (id: string) =>
+    openProblem(id, Math.floor(Math.random() * 100000) + 1);
+
+  const currentProblem =
+    route.type === "problem"
+      ? PROBLEMS.find((p) => p.id === route.id)
+      : undefined;
+  const currentPattern =
+    route.type === "pattern" ? patternById(route.id) : undefined;
+  const currentSeed = route.type === "problem" ? route.seed : 0;
+  const returnProblem =
+    route.type === "pattern" && route.returnProblemId
+      ? PROBLEMS.find((p) => p.id === route.returnProblemId)
+      : undefined;
+  const returnSeed = route.type === "pattern" ? (route.returnSeed ?? 0) : 0;
+
+  return (
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      {/* Top safe-area spacer for notched phones (0 on desktop). */}
+      <div
+        aria-hidden="true"
+        className="sticky top-0 z-20 bg-[var(--bg)]"
+        style={{ height: "env(safe-area-inset-top)" }}
+      />
+      <main className="mx-auto w-full max-w-3xl px-4 pb-28">
+        {route.type === "problem" && currentProblem ? (
+          <ProblemView
+            key={`${currentProblem.id}-${route.seed}`}
+            problem={currentProblem}
+            seed={route.seed}
+            status={status.get(currentProblem.id)}
+            saveError={saveError}
+            onBack={() => setRoute({ type: "home" })}
+            onOpenPattern={(id) =>
+              openPattern(id, currentProblem.id, currentSeed)
+            }
+            onNext={(id) => openProblem(id)}
+            onRedoVariant={() => openWrongRedo(currentProblem.id)}
+            onRecord={(correct, answer, viewedSolution) =>
+              record.mutate({
+                problem: currentProblem,
+                correct,
+                answer,
+                viewedSolution,
+              })
+            }
+          />
+        ) : route.type === "pattern" && currentPattern ? (
+          <PatternView
+            pattern={currentPattern}
+            status={status}
+            returnProblem={returnProblem}
+            onBack={() =>
+              returnProblem
+                ? openProblem(returnProblem.id, returnSeed)
+                : setRoute({ type: "home" })
+            }
+            onOpenProblem={openProblem}
+            onOpenPattern={(id) =>
+              openPattern(id, returnProblem?.id, returnSeed)
+            }
+          />
+        ) : (
+          <>
+            {tab !== "summary" && (
+            <Hero
+              nextProblem={nextProblem}
+              masteredCount={mastered.length}
+              total={PROBLEMS.length}
+              attemptedCount={attempted.length}
+              accuracy={accuracy}
+              wrongCount={wrong.length}
+              loading={progress.isPending}
+              onStart={() => {
+                if (!nextProblem) return;
+                if (status.has(nextProblem.id)) openWrongRedo(nextProblem.id);
+                else openProblem(nextProblem.id);
+              }}
+              onLearnFirst={() => {
+                if (!nextProblem) return;
+                openPattern(
+                  nextProblem.patternId,
+                  nextProblem.id,
+                  status.has(nextProblem.id)
+                    ? Math.floor(Math.random() * 100000) + 1
+                    : 0,
+                );
+              }}
+            />
+            )}
+            {progress.isError && (
+              <p className="mt-3 rounded-xl bg-[var(--bad-bg)] px-4 py-3 text-sm text-[var(--bad)]">
+                进度没加载出来，先刷新一下页面再试。
+              </p>
+            )}
+            {tab === "practice" && (
+              <PracticeList
+                status={status}
+                onOpen={openProblem}
+                onOpenPattern={(id) => openPattern(id)}
+              />
+            )}
+            {tab === "patterns" && (
+              <PatternList
+                status={status}
+                onOpen={(id) => openPattern(id)}
+              />
+            )}
+            {tab === "summary" && (
+              <SummaryView onOpenPattern={(id) => openPattern(id)} />
+            )}
+            {tab === "wrong" && (
+              <WrongBook
+                wrong={wrong}
+                mastered={mastered}
+                status={status}
+                onRedo={openWrongRedo}
+                onOpen={openProblem}
+                onOpenPattern={(id) => openPattern(id)}
+                onReset={() =>
+                  api
+                    .resetProgress({})
+                    .then(() =>
+                      queryClient.invalidateQueries({
+                        queryKey: ["progress"],
+                      }),
+                    )
+                    .catch(() =>
+                      setSaveError("清空进度失败，浏览器本地存储可能被禁用。"),
+                    )
+                }
+              />
+            )}
+            {saveError && (
+              <p role="status" className="mt-3 text-sm text-[var(--bad)]">
+                {saveError}
+              </p>
+            )}
+          </>
+        )}
+      </main>
+
+      <nav
+        aria-label="主导航"
+        className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--border)] bg-[var(--surface)] pb-safe"
+      >
+        <div className="mx-auto grid max-w-3xl grid-cols-4">
+          {(
+            [
+              { key: "practice", label: "刷题" },
+              { key: "patterns", label: "先学基础" },
+              { key: "summary", label: "知识点总结" },
+              {
+                key: "wrong",
+                label: wrong.length > 0 ? `错题本 ${wrong.length}` : "错题本",
+              },
+            ] as { key: Tab; label: string }[]
+          ).map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-pressed={tab === item.key && route.type === "home"}
+              onClick={() => {
+                setTab(item.key);
+                setRoute({ type: "home" });
+              }}
+              className={`min-h-12 px-1 py-3 text-[15px] font-medium ${
+                tab === item.key && route.type === "home"
+                  ? "text-[var(--accent)] shadow-[inset_0_3px_0_var(--yellow)]"
+                  : "text-[var(--dim)]"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+function Hero(props: {
+  nextProblem: Problem | null;
+  masteredCount: number;
+  total: number;
+  attemptedCount: number;
+  accuracy: number | null;
+  wrongCount: number;
+  loading: boolean;
+  onStart: () => void;
+  onLearnFirst: () => void;
+}) {
+  const pct =
+    props.total > 0 ? Math.round((props.masteredCount / props.total) * 100) : 0;
+  return (
+    <section className="mt-4 rounded-2xl bg-[#16324f] p-5 text-white">
+      <p className="text-sm text-white/70">
+        已做对 {props.masteredCount} / {props.total} 题
+        {props.accuracy !== null && ` · 答对率 ${props.accuracy}%`}
+        {props.wrongCount > 0 && ` · ${props.wrongCount} 道待攻克`}
+      </p>
+      <div
+        className="mt-3 h-2 overflow-hidden rounded-full bg-white/20"
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="刷题进度"
+      >
+        <div
+          className="h-full rounded-full bg-[var(--yellow)] transition-all"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      {props.loading ? (
+        <p className="mt-4 text-base text-white/80">正在加载你的进度…</p>
+      ) : props.nextProblem ? (
+        <>
+          <h1 className="mt-4 font-serif text-2xl font-bold leading-snug">
+            {props.attemptedCount === 0 ? "从第一题开始" : "继续刷题"}：
+            {props.nextProblem.title}
+          </h1>
+          <p className="mt-1 text-sm text-white/70">
+            第 {props.nextProblem.level} 关 · {props.nextProblem.stage} ·{" "}
+            {props.nextProblem.kind === "choice" ? "选择题" : "程序题"}
+            {" · 相关基础："}
+            {patternById(props.nextProblem.patternId)?.title}
+          </p>
+          <p className="mt-2 text-sm text-white/80">
+            先看这道题相关的套路讲解：原理版看懂逻辑，考试版记压缩写法，再回来刷。
+          </p>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={props.onLearnFirst}
+              className="min-h-12 rounded-xl bg-[var(--yellow)] px-5 py-3 text-base font-bold text-[var(--on-yellow)]"
+            >
+              先看基础：
+              {patternById(props.nextProblem.patternId)?.title}
+            </button>
+            <button
+              type="button"
+              onClick={props.onStart}
+              className="min-h-12 rounded-xl border border-white/40 px-5 py-3 text-base font-medium text-white"
+            >
+              直接开始这道题
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <h1 className="mt-4 font-serif text-2xl font-bold">
+            全部题目都做对了
+          </h1>
+          <p className="mt-1 text-sm text-white/70">
+            可以去「先学基础」复习，或者从题单里挑题再练一遍巩固。
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function StatusChip({ status }: { status?: ProblemStatus }) {
+  if (!status)
+    return (
+      <span className="shrink-0 rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-xs text-[var(--dim)]">
+        未做
+      </span>
+    );
+  if (status.lastCorrect)
+    return (
+      <span className="shrink-0 rounded-full bg-[var(--good-bg)] px-2 py-0.5 text-xs font-medium text-[var(--good)]">
+        已做对{status.attempts > 1 ? ` · ${status.attempts} 次` : ""}
+      </span>
+    );
+  return (
+    <span className="shrink-0 rounded-full bg-[var(--bad-bg)] px-2 py-0.5 text-xs font-medium text-[var(--bad)]">
+      待攻克{status.attempts > 1 ? ` · ${status.attempts} 次` : ""}
+    </span>
+  );
+}
+
+function ProblemRow(props: {
+  problem: Problem;
+  status?: ProblemStatus;
+  onOpen: (id: string) => void;
+  onOpenPattern?: (id: string) => void;
+}) {
+  const p = props.problem;
+  return (
+    <div className="flex items-stretch gap-2">
+    <button
+      type="button"
+      onClick={() => props.onOpen(p.id)}
+      className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-[var(--surface)] px-4 py-3 text-left shadow-sm"
+    >
+      <span
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
+          p.kind === "choice"
+            ? "bg-[var(--surface-alt)] text-[var(--accent)]"
+            : "bg-[#16324f] text-[var(--yellow)]"
+        }`}
+        aria-hidden="true"
+      >
+        {p.kind === "choice" ? "选" : "</>"}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-medium">{p.title}</span>
+        <span className="block text-xs text-[var(--dim)]">
+          {p.stage} · {p.kind === "choice" ? "选择题" : "程序题"} ·{" "}
+          {patternById(p.patternId)?.title}
+        </span>
+      </span>
+      <StatusChip status={props.status} />
+    </button>
+    {props.onOpenPattern && (
+      <button
+        type="button"
+        onClick={() => props.onOpenPattern?.(p.patternId)}
+        aria-label={`先看基础：${patternById(p.patternId)?.title ?? ""}`}
+        className="shrink-0 rounded-xl bg-[var(--surface-alt)] px-3 py-2 text-sm font-medium text-[var(--accent)]"
+      >
+        先看
+        <br />
+        基础
+      </button>
+    )}
+    </div>
+  );
+}
+
+function PracticeList(props: {
+  status: Map<string, ProblemStatus>;
+  onOpen: (id: string) => void;
+  onOpenPattern: (id: string) => void;
+}) {
+  const [level, setLevel] = useState(0);
+  const [kind, setKind] = useState<"all" | "choice" | "program">("all");
+  const filtered = PROBLEMS.filter(
+    (p) =>
+      (level === 0 || p.level === level) &&
+      (kind === "all" || p.kind === kind),
+  );
+  return (
+    <section className="mt-5">
+      <h2 className="font-serif text-xl font-bold">题单</h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        第 1-5 关打地基，第 6-8 关考试写法专项。每关刷题前先点「刷本关前先看」，原理版＋考试版对照看懂了再做题。
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="按关卡筛选">
+        <FilterChip label="全部关卡" active={level === 0} onClick={() => setLevel(0)} />
+        {LEVELS.map((l) => (
+          <FilterChip
+            key={l.level}
+            label={`第${l.level}关`}
+            active={level === l.level}
+            onClick={() => setLevel(l.level)}
+          />
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="按题型筛选">
+        <FilterChip label="全部题型" active={kind === "all"} onClick={() => setKind("all")} />
+        <FilterChip label="选择题" active={kind === "choice"} onClick={() => setKind("choice")} />
+        <FilterChip label="程序题" active={kind === "program"} onClick={() => setKind("program")} />
+      </div>
+      {LEVELS.filter((l) => level === 0 || l.level === level).map((l) => {
+        const items = filtered.filter((p) => p.level === l.level);
+        if (items.length === 0) return null;
+        const done = items.filter(
+          (p) => props.status.get(p.id)?.lastCorrect,
+        ).length;
+        return (
+          <div key={l.level} className="mt-6">
+            <h3 className="text-base font-bold">
+              第 {l.level} 关 · {l.title}
+              <span className="ml-2 text-sm font-normal text-[var(--dim)]">
+                {done}/{items.length} 已做对
+              </span>
+            </h3>
+            <p className="mt-0.5 text-sm text-[var(--dim)]">{l.desc}</p>
+            <div className="mt-3 rounded-xl bg-[var(--surface-alt)] px-4 py-3">
+              <p className="text-sm font-bold">
+                刷本关前先看（{PATTERNS.filter((x) => x.level === l.level).length}{" "}
+                个基础）
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {PATTERNS.filter((x) => x.level === l.level).map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    onClick={() => props.onOpenPattern(x.id)}
+                    className="min-h-9 rounded-full bg-[var(--surface)] px-3 py-1.5 text-sm font-medium text-[var(--accent)] shadow-sm"
+                  >
+                    {x.title} ›
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-3 grid gap-2">
+              {items.map((p) => (
+                <ProblemRow
+                  key={p.id}
+                  problem={p}
+                  status={props.status.get(p.id)}
+                  onOpen={props.onOpen}
+                  onOpenPattern={props.onOpenPattern}
+                />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      {filtered.length === 0 && (
+        <p className="mt-6 text-sm text-[var(--dim)]">这个筛选下没有题目。</p>
+      )}
+    </section>
+  );
+}
+
+function FilterChip(props: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={props.active}
+      onClick={props.onClick}
+      className={`min-h-9 rounded-full px-3 py-1.5 text-sm ${
+        props.active
+          ? "bg-[var(--accent)] font-medium text-[var(--on-accent)]"
+          : "bg-[var(--surface)] text-[var(--dim)] shadow-sm"
+      }`}
+    >
+      {props.label}
+    </button>
+  );
+}
+
+function PatternList(props: {
+  status: Map<string, ProblemStatus>;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <section className="mt-5">
+      <h2 className="font-serif text-xl font-bold">套路讲解：原理版＋考试版</h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        按依赖顺序排：前五关地基，后三关考试写法专项。每个套路先原理版看懂逻辑，再考试版记压缩写法，最后点下面的题练。
+      </p>
+      {LEVELS.map((l) => {
+        const patterns = PATTERNS.filter((p) => p.level === l.level);
+        return (
+          <div key={l.level} className="mt-6">
+            <h3 className="text-base font-bold">
+              第 {l.level} 关 · {l.title}
+            </h3>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {patterns.map((pattern) => {
+                const related = problemsForPattern(pattern.id);
+                const done = related.filter(
+                  (p) => props.status.get(p.id)?.lastCorrect,
+                ).length;
+                return (
+                  <button
+                    key={pattern.id}
+                    type="button"
+                    onClick={() => props.onOpen(pattern.id)}
+                    className="rounded-xl bg-[var(--surface)] px-4 py-3 text-left shadow-sm"
+                  >
+                    <span className="block text-base font-bold">
+                      {pattern.title}
+                    </span>
+                    <span className="mt-1 line-clamp-2 block text-sm text-[var(--dim)]">
+                      {pattern.oneLiner}
+                    </span>
+                    <span className="mt-2 block text-xs text-[var(--dim)]">
+                      对应 {related.length} 道题 · 已做对 {done}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+interface SummarySection {
+  title: string;
+  points: string[];
+  patternIds: string[];
+}
+
+// 一页看完的知识点总结：基础地基 + 考试写法两梯队（map/推导式/f-string/lambda/集合/字符串方法/字典进阶，及函数进阶/异常/文件/递归/拷贝），修饰器与生成器各一条认得出就行（不出题），最后 PEP 8 规范。
+// 每条一句话，`反引号` 里是代码；每节末尾能点进对应的详细基础讲解。
+const SUMMARY_SECTIONS: SummarySection[] = [
+  {
+    title: "输入输出",
+    points: [
+      "`input()` 读进来永远是字符串，算数前先 `int()` 或 `float()` 转换",
+      "`print(a, b)` 两个值之间自动加空格；`print(x, end=\"\")` 不换行；`sep` 改分隔符",
+      "`round(x, 1)` 保留一位小数；`len(s)` 是长度",
+      "变量名：字母或下划线开头，不能数字开头，不能用 `for`、`if` 这类关键字",
+    ],
+    patternIds: ["io-basics"],
+  },
+  {
+    title: "运算符",
+    points: [
+      "`/` 真除法（结果是小数），`//` 整除（只要商），`%` 取余，`**` 乘方",
+      "比较：`==` 等于、`!=` 不等于、`>=`、`<=`；注意一个 `=` 是赋值，两个 `==` 才是判断相等",
+      "逻辑：`and` 两个都真、`or` 有一个真、`not` 取反",
+      "`x += 1` 就是 `x = x + 1`；`x *= 2`、`x //= 10` 同理",
+    ],
+    patternIds: ["io-basics", "digit-extract"],
+  },
+  {
+    title: "分支 if / elif / else",
+    points: [
+      "条件后面加冒号，下一行缩进 4 格，缩进决定这行归谁管",
+      "`elif` 从上往下判断，命中一个就跳过后面所有分支，顺序不能乱写",
+      "闰年判断：`y % 400 == 0 or (y % 4 == 0 and y % 100 != 0)`",
+      "奇偶判断：`n % 2 == 0` 是偶数",
+    ],
+    patternIds: ["branch"],
+  },
+  {
+    title: "循环 for / while",
+    points: [
+      "`for i in range(1, n + 1)` 取 1 到 n：range 右边取不到，所以要写 n+1",
+      "`range(5)` 是 0、1、2、3、4；`range(1, 10, 2)` 步长 2，取 1、3、5、7、9",
+      "`while 条件:` 自己控制停，循环里记得更新变量，不然死循环",
+      "`break` 立刻跳出整个循环，`continue` 只跳过这一轮",
+      "不知道输入几个数、以 0 结束：`while True:` 读入，读到 0 就 `break`",
+    ],
+    patternIds: ["for-range", "while-break", "input-until-zero"],
+  },
+  {
+    title: "累加、计数、求最值",
+    points: [
+      "累加：`s = 0` 开始，每轮 `s += x`；累乘：`p = 1` 开始，每轮 `p *= x`，初值不能写反",
+      "计数：`count = 0`，满足条件就 `count += 1`；求和加的是 x 本身，计数加的是 1，别混",
+      "求最大值：先拿第一个当擂主 `m = nums[0]`，谁比它大谁上位；初值别写 0，全是负数就错了",
+      "求最小值把 `>` 换成 `<`，其余一样",
+    ],
+    patternIds: ["accumulator", "count", "max-min"],
+  },
+  {
+    title: "拆数字与标志位",
+    points: [
+      "`n % 10` 取最后一位，`n //= 10` 砍掉最后一位，`while n > 0` 循环提取每一位",
+      "各位乘积初值 1、各位之和初值 0，提取一位处理一位",
+      "标志位：先假设成立 `flag = True`，发现反例改成 `False` 并 `break`，循环后再看 flag",
+      "素数、回文、查找一个数在不在，都是 flag + break 这个骨架",
+    ],
+    patternIds: ["digit-extract", "flag", "prime"],
+  },
+  {
+    title: "字符串",
+    points: [
+      "逐字遍历：`for ch in s:`，ch 依次是每个字符",
+      "拼接：`t += ch` 往后拼是原样复制，`t = ch + t` 往前拼是反转",
+      "筛字符：区间判断 `if \"0\" <= ch <= \"9\"`，字母同理 `\"A\" <= ch <= \"Z\"`",
+      "下标：`s[0]` 第一个，`s[-1]` 最后一个，`s[::-1]` 整个反转",
+      "回文判断：反转后和原来相等就是回文",
+    ],
+    patternIds: ["reverse", "filter-chars", "char-count"],
+  },
+  {
+    title: "列表",
+    points: [
+      "一行多个数原理版：`input().split()` 切成字符串列表再逐个 `int()`；考试版一行 `list(map(int, input().split()))`，见下面考试写法一",
+      "`nums.append(x)` 往尾巴加一个；`len(nums)` 是个数",
+      "`nums.sort()` 原地排好、不返回新东西（打印它是 None）；`sorted(nums)` 返回排好的新列表，原来的不动",
+      "两种遍历：`for x in nums` 直接取值；`for i in range(len(nums))` 取下标，要改元素或看相邻两个时用下标",
+      "二维列表：外层过每一行，内层过行里每个数；内层 print 带 `end=\" \"`，外层结束补空 print 换行",
+    ],
+    patternIds: ["split-int", "index-traverse", "sort-sorted", "matrix"],
+  },
+  {
+    title: "字典计数",
+    points: [
+      "计数一行：`d[x] = d.get(x, 0) + 1`，没出现过就从 0 开始加",
+      "遍历：`for k in d:` 拿到键再 `d[k]` 取值；考试版 `for k, v in d.items():` 一起拿，见字典进阶",
+      "按首次出现顺序输出，遍历字典就是这个顺序",
+    ],
+    patternIds: ["dict-count"],
+  },
+  {
+    title: "函数",
+    points: [
+      "`def f(a):` 定义函数，括号里是参数，函数体要缩进",
+      "`return` 把结果交回去给调用处；`print` 只是显示，不交结果",
+      "没写 return 的函数返回 `None`；`print(f(x))` 打印 None 多半是忘了 return",
+    ],
+    patternIds: ["function"],
+  },
+  {
+    title: "类型与 eval（选择题常考）",
+    points: [
+      "序列类型：列表、元组、字符串（有序、能用下标）；集合、字典不是序列",
+      "`eval(\"1+2\")` 把字符串当表达式算，得 3",
+      "整数除法结果类型：`7 / 2` 是 3.5，`7 // 2` 是 3，`7 % 2` 是 1",
+      "字符串加数字会报错，先转换再算",
+    ],
+    patternIds: ["io-basics", "index-traverse"],
+  },
+  {
+    title: "高频题骨架",
+    points: [
+      "阶乘：`s = 1`，`for i in range(1, n + 1): s *= i`",
+      "判断素数：2 到 n-1 挨个试除，能整除就 flag=False 并 break",
+      "斐波那契：`a, b = b, a + b` 一行同时更新，先算右边再赋值",
+      "辗转相除求最大公约数：`while y != 0: x, y = y, x % y`，不用 import math",
+      "最小公倍数 = 两数乘积 // 最大公约数",
+      "冒泡排序：相邻两个比大小，大的往后换，一轮下来最大的沉到最后，共跑 n-1 趟",
+      "交换两个变量：`a, b = b, a`",
+    ],
+    patternIds: ["factorial", "prime", "fibonacci", "gcd-lcm", "bubble"],
+  },
+  {
+    title: "考试写法一：map / filter 读入（第一梯队）",
+    points: [
+      "读一行整数标配：`nums = list(map(int, input().split()))`——split 切开、map 逐个 int、list 装成列表",
+      "读小数把 int 换 float；读两个数拆包不用 list：`a, b = map(int, input().split())`",
+      "map 第一个参数写函数名 `int` 不加括号；map 结果不套 `list()` 打印的是对象不是列表",
+      "筛选：`list(filter(lambda x: x % 2 == 0, nums))` 留偶数；lambda 是没名字的小函数",
+      "sum/sorted/max 直接吃 map 不用 list：`sum(map(int, input().split()))`",
+    ],
+    patternIds: ["map-filter", "split-int"],
+  },
+  {
+    title: "考试写法二：列表推导式（第一梯队）",
+    points: [
+      "骨架：`[表达式 for 变量 in 列表 if 条件]`，从 for 读起：先遍历、再筛选、最后变换",
+      "筛选变换：`[x * 2 for x in nums if x > 6]`；纯变换：`[x ** 2 for x in range(1, n + 1)]`",
+      "嵌套一层摊平矩阵：`[x for row in a for x in row]`，左边的 for 是外层",
+      "计数：`len([x for x in nums if x > 0])` 或 `sum(1 for x in nums if x > 0)`",
+      "生成器写法省内存：`sum(x ** 2 for x in range(1, n + 1))`、`\"\".join(ch for ch in s if 条件)`",
+    ],
+    patternIds: ["comprehension"],
+  },
+  {
+    title: "考试写法三：f-string 格式化（第一梯队）",
+    points: [
+      "保留小数：`f\"{avg:.1f}\"` 一位、`f\"{avg:.2f}\"` 两位，末尾自动补 0；round 补不了 0",
+      "百分号：`f\"{0.856:.1%}\"` 得 85.6%；对齐：`f\"{5:>3}\"` 右对齐、`f\"{5:<3}\"` 左对齐、补零 `f\"{5:03d}\"` 得 005",
+      "大括号里放任意表达式：`f\"{name}: {score:.1f}\"`、`f\"{max(nums)}\"`",
+      "老式 % 格式化认读：`\"%.1f\" % avg`、`\"%d\" % n`，和 f-string 等价，自己写用 f-string",
+      "f 不能漏，漏了原样打印大括号；:.1f 的点不能漏，:1f 是宽度不是小数位",
+    ],
+    patternIds: ["fstring-format", "io-basics"],
+  },
+  {
+    title: "考试写法四：内置函数与 sorted 的 key（第一梯队）",
+    points: [
+      "统计标配：`sum(nums)` 求和、`max/min` 最值、`len` 个数、均值 `sum(nums) / len(nums)`",
+      "排序：`sorted(nums)` 升序新列表、`sorted(nums, reverse=True)` 降序、`nums.sort()` 原地排返回 None",
+      "按什么排用 key+lambda：`sorted(words, key=lambda w: len(w))` 按长度，`key=abs` 按绝对值",
+      "多关键字 key 返回元组：`sorted(scores, key=lambda x: (-x[1], x[0]))` 先分数降序、同分按名字",
+      "降序同分保序用负号 `-x[1]`，不用 reverse=True（reverse 会把同分顺序也翻）",
+      "变量名别叫 sum/max/list，会遮住内置函数",
+    ],
+    patternIds: ["builtins", "sort-key-lambda", "sort-sorted"],
+  },
+  {
+    title: "考试写法五：切片（第一梯队）",
+    points: [
+      "骨架 `s[起:止:步长]` 左闭右开：`s[1:4]` 取下标 1、2、3；省略就是默认头/尾/步长 1",
+      "反转 `s[::-1]`，隔一个取 `s[::2]`，最后三个 `s[-3:]`，去掉最后一个 `s[:-1]`",
+      "取前几名：`sorted(nums, reverse=True)[:3]`；复制列表 `nums[:]`",
+      "切片越界不报错自动截尾，下标越界报 IndexError，区别常考",
+    ],
+    patternIds: ["slice-adv", "reverse"],
+  },
+  {
+    title: "考试写法六：集合与去重（第一梯队）",
+    points: [
+      "去重：`len(set(nums))` 不同值个数，`sorted(set(nums))` 去重后排序输出（集合无序别直接打印）",
+      "交并差：`a & b` 都有的、`a | b` 合并去重、`a - b` a 独有的、`a ^ b` 只在一边的",
+      "判断在不在：`x in s`；有重复判断：`len(set(nums)) < len(nums)`",
+      "空集合写 `set()`，`{}` 是空字典；集合没有下标，s[0] 报错",
+    ],
+    patternIds: ["set-ops"],
+  },
+  {
+    title: "考试写法七：字符串方法（第一梯队）",
+    points: [
+      "切与连：`s.split()` 按空白切、`s.split(',')` 按逗号切；`'-'.join(列表)` 连接符在前，数字先 `map(str, ...)`",
+      "换与数：`s.replace('旧', '新')`、`s.count('a')` 数次数（不重叠）",
+      "找位置：`s.find('x')` 找不到返回 -1，`s.index('x')` 找不到报错；`startswith/endswith` 判断开头结尾",
+      "清理与大小写：`s.strip()` 去两端空白、`upper()/lower()`；方法都返回新串，必须 `s = s.strip()` 接住",
+      "链式调用：`s.strip().lower().split()` 从左往右一步步变",
+    ],
+    patternIds: ["str-methods", "filter-chars"],
+  },
+  {
+    title: "考试写法八：字典进阶与拆包（第一梯队）",
+    points: [
+      "计数：`d[x] = d.get(x, 0) + 1`；遍历键值一起拿：`for k, v in d.items():`",
+      "按值排序：`sorted(d.items(), key=lambda x: -x[1])` 次数降序、同次保首次顺序（词频题标配）",
+      "按值找键：`max(d, key=d.get)` 最高分的人；平均值 `sum(d.values()) / len(d)`",
+      "keys/values/items 不是列表，要下标先套 list()；遍历时不能边遍历边增删键",
+      "元组拆包：`a, b = b, a` 交换，`name, score = input().split()`，`x, *rest = 列表` 星号收剩余",
+      "enumerate 带下标：`for i, x in enumerate(nums, 1)` 名次从 1；zip 并行：`for name, score in zip(names, scores)`，按最短截断",
+    ],
+    patternIds: ["dict-adv", "enumerate-zip", "dict-count"],
+  },
+  {
+    title: "进阶一：函数默认参数 / *args / 作用域（第二梯队）",
+    points: [
+      "默认参数：`def f(a, b=10)`，调用 f(5) 用默认；关键字参数 `f(b=20, a=5)` 按名字对号",
+      "*args 收任意多个成元组：`def total(*args): return sum(args)`；调用拆列表 `total(*nums)`",
+      "多返回值是元组：`return mx, mn`，调用处 `mx, mn = f()` 拆包接",
+      "局部变量只在函数里活，函数里赋值不影响外面；改全局先 `global x` 声明，只读不用",
+      "默认参数是列表的坑：`def f(a=[])` 多次调用共用同一列表，选择题经典",
+    ],
+    patternIds: ["func-adv", "function"],
+  },
+  {
+    title: "进阶二：异常 try / except（第二梯队）",
+    points: [
+      "骨架：`try:` 放可能出错的代码，`except ValueError:` 接转换失败，`finally:` 无论如何都执行",
+      "输入容错标配：while True 里 try 转 int、成功 break、except 提示重试",
+      "错误配对：转换失败 ValueError、除零 ZeroDivisionError、下标越界 IndexError、没键 KeyError、没文件 FileNotFoundError",
+      "except 只接写明的那种；具体的写前面，Exception 写最后",
+    ],
+    patternIds: ["try-except", "errors"],
+  },
+  {
+    title: "进阶三：文件读写（第二梯队）",
+    points: [
+      "用 with 自动关文件：`with open('data.txt') as f:` 读，`with open('data.txt', 'w') as f:` 写",
+      "模式：'r' 读（不存在报错）、'w' 清空重写、'a' 追加；中文加 `encoding='utf-8'`",
+      "读法：`f.read()` 全文一个字符串，`f.readlines()` 按行成列表（每行带换行，处理前 strip）",
+      "写数字先 str() 或 f-string；词频统计 = read + split + 字典计数 + 按值排序",
+    ],
+    patternIds: ["file-io"],
+  },
+  {
+    title: "进阶四：递归与二维推导（第二梯队）",
+    points: [
+      "递归先写出口：`if n <= 1: return 1`，再缩小调用 `return n * fact(n - 1)`；没出口报 RecursionError",
+      "读递归从最小 n 往上推；fib 递归指数爆炸，循环版更快",
+      "矩阵转置：`[[row[i] for row in a] for i in range(列数)]`；每行和 `[sum(row) for row in a]`",
+      "读矩阵一行：`[list(map(int, input().split())) for _ in range(n)]`",
+      "建矩阵用 `[[0] * 3 for _ in range(2)]`，别用 `[[0] * 3] * 2`（行是同一引用）",
+    ],
+    patternIds: ["recursion", "matrix-comp", "matrix"],
+  },
+  {
+    title: "进阶五：浅拷贝、is 与 ==、eval（第二梯队）",
+    points: [
+      "`b = a` 是贴标签不是复制，改 b 就是改 a；真复制 `a[:]` 或 `a.copy()`，只复制最外层叫浅拷贝",
+      "嵌套列表浅拷贝内层还共享：`b = a[:]` 后 `b[0].append(9)`，a 也变",
+      "`==` 比值，`is` 比是不是同一个对象；判断 None 用 `x is None`，别拿 is 比数字",
+      "`eval('1+2')` 把字符串当表达式算得 3；序列类型是列表/元组/字符串，集合字典不是序列",
+      "分界原则：能一行写完的统计/筛选/排序用压缩写法；要状态累积的（辗转相除、拆数字、标志位）还是循环骨架",
+    ],
+    patternIds: ["copy-is", "io-basics"],
+  },
+  {
+    title: "认得出就行一：修饰器 @（不用练）",
+    points: [
+      "要点：不改原函数代码、给函数加功能；`@deco` 写在函数定义上面，等价于 `f = deco(f)`，调用 f 时先跑外层 wrapper、再调原函数",
+      "最小例子：`def deco(f):` 里套 `def wrapper(): print('开始'); return f()` 并 `return wrapper`，再在 `def b(): print('hi')` 上面写 `@deco`，`b()` 先打印开始、再打印 hi",
+      "选择题陷阱：wrapper 漏了 `return f()` 结果变 `None`，外层漏了 `return wrapper` 函数本身变 `None`；看输出先看 wrapper 里先 print 什么",
+      "认读补充：`from functools import wraps` 后在 wrapper 上写 `@wraps(f)` 能保住原函数名 `f.__name__`；叠两个修饰器时离函数最近的先套，`@a` 在上、`@b` 在下等价于 `f = a(b(f))`，执行时 a 的外层先跑",
+    ],
+    patternIds: [],
+  },
+  {
+    title: "认得出就行二：生成器 yield（不用练）",
+    points: [
+      "要点：函数里有 `yield` 就是生成器，调用时不立刻执行，for 遍历时才逐个产出；`yield` 是暂停后继续，`return` 是直接结束、且 return 的值遍历时拿不到",
+      "最小例子：`def gen(): yield 1; yield 2`，`g = gen()` 这一步什么都不打印，`for x in g: print(x)` 才依次打印 1、2",
+      "选择题陷阱：生成器只能走一遍、走完就空，同一个 g 第二次遍历没东西；想再来一遍要重新 `g = gen()`",
+      "认读补充：小括号的生成器表达式也是惰性求值、边用边算，`sum(x * x for x in range(4))` 得 14，不先生成整个列表",
+    ],
+    patternIds: [],
+  },
+  {
+    title: "常见报错怎么看",
+    points: [
+      "`NameError`：名字没定义或拼错了，先查拼写（spilt、sirt 这种）",
+      "`TypeError`：类型不对，多半是字符串和数字直接相加，先 int() 转换",
+      "`IndexError`：下标越界，列表长度是 n，下标只能到 n-1",
+      "`IndentationError`：缩进错了，检查冒号下一行有没有缩进、同一块缩进是否一致",
+      "报错先看最后一行说的是什么，再看行号指的那一行",
+    ],
+    patternIds: ["errors"],
+  },
+  {
+    title: "代码规范 PEP 8（不是错，是好看）",
+    points: [
+      "PEP 8 是 Python 官方的写法规范：不遵守大多也能跑，但写规范了更好读、改卷看着也舒服",
+      "运算符两边加空格：好 `x = a + b`，难看 `x=a+b`",
+      "逗号后面加空格、冒号前面不加：好 `print(a, b)` 和 `if x > 0:`，难看 `print(a,b)` 和 `if x > 0 :`",
+      "括号里面不加空格，函数名和括号之间也不加：好 `print(x)`、`len(s)`，难看 `print( x )`、`len (s)`",
+      "缩进每层 4 个空格，不用 Tab、更不能空格和 Tab 混用（混用会直接报错），同一层必须对齐",
+      "变量和函数名用小写加下划线：好 `student_name`、`is_prime`，难看 `StudentName`、`a1b2`",
+      "名字要表意：好 `total`、`count`、`avg`，少用看不懂的 `s`、`x`、`a`（循环变量 `i`、`j` 例外）；常量全大写 `PI = 3.14`",
+      "一行别太长（官方建议不超过 79 个字符，太长就拆）；函数和函数之间空两行，函数内部逻辑分段空一行，文件最后留一个空行",
+      "判断空列表直接写 `if nums:`，不用写 `if len(nums) > 0:`（考试可以不用，知道就行）",
+      "判断是不是 None 写 `x is None`，不写 `x == None`；布尔判断直接写 `if flag:`，不写 `if flag == True:`",
+      "一行只写一条语句，别用分号把几句挤一行：好分两行写 `a = 1` 和 `b = 2`，难看 `a = 1; b = 2`",
+      "注释用 `#`，和代码之间空两格、注释内容前加一个空格：`x = 1  # 计数器`",
+      "最该先改的三样：变量名拼写全程统一（别一会儿 `nums` 一会儿 `num`）、运算符两边加空格、缩进全程 4 空格对齐；做到这三样，代码立刻像样，报错也少一半",
+    ],
+    patternIds: ["io-basics", "errors"],
+  },
+];
+
+function SummaryText({ text }: { text: string }) {
+  const parts = text.split("`");
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <code
+            key={i}
+            className="rounded bg-[var(--surface-alt)] px-1 py-0.5 font-mono text-[13px] text-[var(--accent)]"
+          >
+            {part}
+          </code>
+        ) : (
+          <span key={i}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+function SummaryView(props: { onOpenPattern: (id: string) => void }) {
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
+  const sections = SUMMARY_SECTIONS.map((section) => ({
+    ...section,
+    points:
+      q === "" || section.title.toLowerCase().includes(q)
+        ? section.points
+        : section.points.filter((p) => p.toLowerCase().includes(q)),
+  })).filter((section) => section.points.length > 0);
+  const totalPoints = SUMMARY_SECTIONS.reduce(
+    (sum, s) => sum + s.points.length,
+    0,
+  );
+  return (
+    <section className="mt-4">
+      <h1 className="font-serif text-2xl font-bold">知识点总结（基础＋考试写法）</h1>
+      <p className="mt-1 text-sm leading-6 text-[var(--dim)]">
+        考试范围内的全部基础，一页看完：{SUMMARY_SECTIONS.length} 节、{totalPoints}{" "}
+        条。有对应套路的节末尾能点进详细讲解，刷题前扫一遍，考前再扫一遍。
+      </p>
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="搜知识点，比如 map、推导式、lambda、集合、规范"
+        aria-label="搜知识点"
+        className="mt-3 min-h-11 w-full rounded-xl bg-[var(--surface)] px-4 py-2 text-base shadow-sm outline-none ring-[var(--accent)] focus:ring-2"
+      />
+      {sections.length === 0 && (
+        <p className="mt-4 rounded-xl bg-[var(--surface)] px-4 py-6 text-center text-sm text-[var(--dim)] shadow-sm">
+          没搜到「{query}」，换个词试试，比如循环、字典、报错。
+        </p>
+      )}
+      {sections.map((section) => (
+        <div
+          key={section.title}
+          className="mt-4 rounded-2xl bg-[var(--surface)] px-4 py-3 shadow-sm"
+        >
+          <h2 className="text-base font-bold">{section.title}</h2>
+          <ul className="mt-2 grid gap-1.5">
+            {section.points.map((point, i) => (
+              <li key={i} className="flex gap-2 text-sm leading-6">
+                <span
+                  aria-hidden="true"
+                  className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--yellow)] ring-1 ring-black/10"
+                />
+                <span>
+                  <SummaryText text={point} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          {section.patternIds.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
+            {section.patternIds.map((id) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => props.onOpenPattern(id)}
+                className="min-h-9 rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-medium text-[var(--accent)]"
+              >
+                详细讲解：{patternById(id)?.title} ›
+              </button>
+            ))}
+          </div>
+          )}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function CodeBlock(props: { code: string; lineNumbers?: boolean }) {
+  const lines = props.code.split("\n");
+  return (
+    <div className="overflow-x-auto rounded-xl bg-[var(--code-bg)] px-4 py-3">
+      <pre className="font-mono text-sm leading-6 text-[var(--code-text)]">
+        {props.lineNumbers
+          ? lines.map((line, i) => (
+              <div key={i} className="flex">
+                <span className="w-8 shrink-0 select-none pr-3 text-right text-white/35">
+                  {i + 1}
+                </span>
+                <code className="whitespace-pre">{line || " "}</code>
+              </div>
+            ))
+          : props.code}
+      </pre>
+    </div>
+  );
+}
+
+function PatternView(props: {
+  pattern: Pattern;
+  status: Map<string, ProblemStatus>;
+  returnProblem?: Problem;
+  onBack: () => void;
+  onOpenProblem: (id: string) => void;
+  onOpenPattern: (id: string) => void;
+}) {
+  const pattern = props.pattern;
+  const related = problemsForPattern(pattern.id);
+  const idx = PATTERNS.findIndex((p) => p.id === pattern.id);
+  const prev = idx > 0 ? PATTERNS[idx - 1] : undefined;
+  const next = idx < PATTERNS.length - 1 ? PATTERNS[idx + 1] : undefined;
+  return (
+    <section className="pt-4">
+      <button
+        type="button"
+        onClick={props.onBack}
+        className="min-h-9 text-sm font-medium text-[var(--accent)]"
+      >
+        {props.returnProblem ? "← 回去做题" : "← 返回"}
+      </button>
+      <p className="mt-2 text-sm text-[var(--dim)]">
+        套路讲解 · 第 {pattern.level} 关 · {idx + 1} / {PATTERNS.length}
+      </p>
+      <h1 className="mt-1 font-serif text-2xl font-bold">{pattern.title}</h1>
+      <p className="mt-2 text-base leading-7">{pattern.oneLiner}</p>
+      <div className="mt-4">
+        {pattern.examCode && (
+          <p className="mb-1.5 text-sm font-bold text-[var(--dim)]">
+            原理版（先看懂逻辑）
+          </p>
+        )}
+        <CodeBlock code={pattern.code} />
+      </div>
+      {pattern.examCode && (
+        <div className="mt-4">
+          <p className="mb-1.5 text-sm font-bold text-[var(--accent)]">
+            考试版（压缩写法，正式答题写这个）
+          </p>
+          <CodeBlock code={pattern.examCode} />
+          {pattern.compressNote && (
+            <p className="mt-2 rounded-xl bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
+              <span className="font-bold">压缩在哪一步：</span>
+              {pattern.compressNote.replace(/^压缩在[^：]*：/, "")}
+            </p>
+          )}
+        </div>
+      )}
+      <h2 className="mt-6 text-base font-bold">{pattern.example}</h2>
+      <ol className="mt-2 grid gap-2">
+        {pattern.steps.map((step, i) => (
+          <li
+            key={i}
+            className="flex gap-3 rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm"
+          >
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-mono text-xs font-bold text-[var(--on-accent)]">
+              {i + 1}
+            </span>
+            <span className="text-sm leading-6">{step}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-4 rounded-xl bg-[var(--bad-bg)] px-4 py-3">
+        <p className="text-sm font-bold text-[var(--bad)]">常见坑</p>
+        <p className="mt-1 text-sm leading-6">{pattern.pitfall}</p>
+      </div>
+      {props.returnProblem && (
+        <button
+          type="button"
+          onClick={props.onBack}
+          className="mt-5 min-h-12 w-full rounded-xl bg-[var(--yellow)] px-5 py-3 text-base font-bold text-[var(--on-yellow)]"
+        >
+          看懂了，回去做这道题：{props.returnProblem.title}
+        </button>
+      )}
+      {related.length > 0 && (
+        <>
+          <h2 className="mt-6 text-base font-bold">看完练这些题</h2>
+          <div className="mt-3 grid gap-2">
+            {related.map((p) => (
+              <ProblemRow
+                key={p.id}
+                problem={p}
+                status={props.status.get(p.id)}
+                onOpen={props.onOpenProblem}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      <div className="mt-6 flex gap-2">
+        {prev && (
+          <button
+            type="button"
+            onClick={() => props.onOpenPattern(prev.id)}
+            className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm shadow-sm"
+          >
+            ← {prev.title}
+          </button>
+        )}
+        {next && (
+          <button
+            type="button"
+            onClick={() => props.onOpenPattern(next.id)}
+            className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-medium text-[var(--on-accent)]"
+          >
+            {next.title} →
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function WrongBook(props: {
+  wrong: Problem[];
+  mastered: Problem[];
+  status: Map<string, ProblemStatus>;
+  onRedo: (id: string) => void;
+  onOpen: (id: string) => void;
+  onOpenPattern: (id: string) => void;
+  onReset: () => void;
+}) {
+  const [confirmReset, setConfirmReset] = useState(false);
+  return (
+    <section className="mt-5">
+      <h2 className="font-serif text-xl font-bold">错题本</h2>
+      <p className="mt-1 text-sm text-[var(--dim)]">
+        做错的题自动收进来。重做时换数字、换选项顺序，不背原题答案，做对了就移出。
+      </p>
+      {props.wrong.length === 0 ? (
+        <div className="mt-4 rounded-xl bg-[var(--surface)] px-4 py-6 text-center shadow-sm">
+          <p className="text-base font-medium">错题本是空的</p>
+          <p className="mt-1 text-sm text-[var(--dim)]">
+            {props.mastered.length > 0
+              ? `已经攻克 ${props.mastered.length} 道题，继续保持。`
+              : "去刷题区做几道，错的会自动收进来。"}
+          </p>
+        </div>
+      ) : (
+        <div className="mt-4 grid gap-2">
+          {props.wrong.map((p) => {
+            const s = props.status.get(p.id);
+            return (
+              <div
+                key={p.id}
+                className="rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 text-base font-medium">
+                    {p.title}
+                  </span>
+                  <StatusChip status={s} />
+                </div>
+                <p className="mt-1 text-xs text-[var(--dim)]">
+                  第 {p.level} 关 · {p.kind === "choice" ? "选择题" : "程序题"} ·
+                  套路：{patternById(p.patternId)?.title}
+                  {s &&
+                    ` · 最近一次 ${new Date(s.lastAt).toLocaleString("zh-CN", {
+                      month: "numeric",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}`}
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => props.onOpenPattern(p.patternId)}
+                    className="min-h-11 rounded-xl bg-[var(--surface-alt)] px-4 py-2 text-sm font-medium text-[var(--accent)]"
+                  >
+                    先看基础
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => props.onRedo(p.id)}
+                    className="min-h-11 flex-1 rounded-xl bg-[var(--yellow)] px-4 py-2 text-sm font-bold text-[var(--on-yellow)]"
+                  >
+                    {p.kind === "program" ? "换个数字重做" : "打乱选项重做"}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {props.mastered.length > 0 && (
+        <>
+          <h3 className="mt-6 text-base font-bold">
+            已攻克 {props.mastered.length} 道
+          </h3>
+          <div className="mt-3 grid gap-2">
+            {props.mastered.map((p) => (
+              <ProblemRow
+                key={p.id}
+                problem={p}
+                status={props.status.get(p.id)}
+                onOpen={props.onOpen}
+                onOpenPattern={props.onOpenPattern}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      <div className="mt-8 border-t border-[var(--border)] pt-4">
+        {confirmReset ? (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                props.onReset();
+                setConfirmReset(false);
+              }}
+              className="min-h-11 flex-1 rounded-xl bg-[var(--bad)] px-4 py-2 text-sm font-medium text-white"
+            >
+              确认清空全部进度
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmReset(false)}
+              className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-4 py-2 text-sm shadow-sm"
+            >
+              取消
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmReset(true)}
+            className="min-h-11 text-sm text-[var(--dim)]"
+          >
+            清空全部进度，重新开始
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function BasicsCard(props: {
+  pattern: Pattern;
+  defaultExpanded: boolean;
+  onOpenPattern: () => void;
+}) {
+  const [expanded, setExpanded] = useState(props.defaultExpanded);
+  const [showSteps, setShowSteps] = useState(false);
+  const pattern = props.pattern;
+  return (
+    <section
+      aria-label={`刷前先看：${pattern.title}`}
+      className="mt-4 rounded-2xl bg-[var(--surface)] p-4 shadow-sm ring-2 ring-[var(--yellow)]"
+    >
+      <div className="flex items-center gap-2">
+        <span className="shrink-0 rounded-full bg-[var(--yellow)] px-2 py-0.5 text-xs font-bold text-[var(--on-yellow)]">
+          刷前先看
+        </span>
+        <h2 className="min-w-0 flex-1 text-base font-bold">{pattern.title}</h2>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+          className="min-h-9 shrink-0 rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-medium text-[var(--accent)]"
+        >
+          {expanded ? "收起，开始做题" : "展开看基础"}
+        </button>
+      </div>
+      <p className="mt-2 text-sm leading-6">{pattern.oneLiner}</p>
+      {expanded && (
+        <>
+          <div className="mt-3">
+            <CodeBlock code={pattern.code} />
+          </div>
+          <button
+            type="button"
+            aria-expanded={showSteps}
+            onClick={() => setShowSteps(!showSteps)}
+            className="mt-3 min-h-9 text-sm font-medium text-[var(--accent)]"
+          >
+            {showSteps ? "收起逐步讲解" : `看具体数字怎么走：${pattern.example}`}
+          </button>
+          {showSteps && (
+            <ol className="mt-2 grid gap-2">
+              {pattern.steps.map((step, i) => (
+                <li
+                  key={i}
+                  className="flex gap-3 rounded-xl bg-[var(--surface-alt)] px-3 py-2"
+                >
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-mono text-xs font-bold text-[var(--on-accent)]">
+                    {i + 1}
+                  </span>
+                  <span className="text-sm leading-6">{step}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          <div className="mt-3 rounded-xl bg-[var(--bad-bg)] px-3 py-2">
+            <p className="text-sm leading-6">
+              <span className="font-bold text-[var(--bad)]">常见坑：</span>
+              {pattern.pitfall}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={props.onOpenPattern}
+            className="mt-3 min-h-9 text-sm font-medium text-[var(--accent)]"
+          >
+            打开完整基础讲解，看完能直接回来做这道题 ›
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+function ProblemView(props: {
+  problem: Problem;
+  seed: number;
+  status?: ProblemStatus;
+  saveError: string;
+  onBack: () => void;
+  onOpenPattern: (id: string) => void;
+  onNext: (id: string) => void;
+  onRedoVariant: () => void;
+  onRecord: (correct: boolean, answer: string, viewedSolution: boolean) => void;
+}) {
+  const p = props.problem;
+  const idx = PROBLEMS.findIndex((x) => x.id === p.id);
+  const next = idx < PROBLEMS.length - 1 ? PROBLEMS[idx + 1] : undefined;
+  const pattern = patternById(p.patternId);
+  return (
+    <section className="pt-4">
+      <button
+        type="button"
+        onClick={props.onBack}
+        className="min-h-9 text-sm font-medium text-[var(--accent)]"
+      >
+        ← 返回题单
+      </button>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span className="rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-xs text-[var(--dim)]">
+          第 {p.level} 关 · {p.stage} · {p.kind === "choice" ? "选择题" : "程序题"}
+        </span>
+        <StatusChip status={props.status} />
+        {props.seed > 0 && (
+          <span className="rounded-full bg-[var(--yellow)] px-2 py-0.5 text-xs font-medium text-[var(--on-yellow)]">
+            {p.kind === "program" ? "变式重做 · 换了数字" : "变式重做 · 选项已打乱"}
+          </span>
+        )}
+      </div>
+      <h1 className="mt-2 font-serif text-2xl font-bold">{p.title}</h1>
+      {pattern && (
+        <BasicsCard
+          pattern={pattern}
+          defaultExpanded={!props.status}
+          onOpenPattern={() => props.onOpenPattern(pattern.id)}
+        />
+      )}
+      {p.kind === "choice" ? (
+        <ChoiceView
+          problem={p}
+          seed={props.seed}
+          onRecord={props.onRecord}
+          onRedoVariant={props.onRedoVariant}
+        />
+      ) : (
+        <ProgramView
+          problem={p}
+          seed={props.seed}
+          onRecord={props.onRecord}
+          onRedoVariant={props.onRedoVariant}
+        />
+      )}
+      {props.saveError && (
+        <p role="status" className="mt-3 text-sm text-[var(--bad)]">
+          {props.saveError}
+        </p>
+      )}
+      <div className="mt-6 flex gap-2">
+        <button
+          type="button"
+          onClick={props.onBack}
+          className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm shadow-sm"
+        >
+          回题单
+        </button>
+        {next && (
+          <button
+            type="button"
+            onClick={() => props.onNext(next.id)}
+            className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-medium text-[var(--on-accent)]"
+          >
+            下一题：{next.title} →
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function shuffledOptions(problem: ChoiceProblem, seed: number) {
+  const order = problem.options.map((_, i) => i);
+  if (seed > 0) {
+    let s = seed * 2654435761 % 4294967296;
+    const rand = () => {
+      s = (s * 1664525 + 1013904223) % 4294967296;
+      return s / 4294967296;
+    };
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      const tmp = order[i] as number;
+      order[i] = order[j] as number;
+      order[j] = tmp;
+    }
+  }
+  return order;
+}
+
+function ChoiceView(props: {
+  problem: ChoiceProblem;
+  seed: number;
+  onRecord: (correct: boolean, answer: string, viewedSolution: boolean) => void;
+  onRedoVariant: () => void;
+}) {
+  const p = props.problem;
+  const [round, setRound] = useState(0);
+  const order = useMemo(
+    () => shuffledOptions(p, props.seed + round * 7919),
+    [p, props.seed, round],
+  );
+  const [selected, setSelected] = useState<number | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const correct = selected !== null && order[selected] === p.answer;
+
+  return (
+    <div className="mt-3">
+      <p className="text-base leading-7">{p.prompt}</p>
+      {p.code && (
+        <div className="mt-3">
+          <CodeBlock code={p.code} />
+        </div>
+      )}
+      <div className="mt-4 grid gap-2" role="radiogroup" aria-label="选项">
+        {order.map((optionIdx, displayIdx) => {
+          const isSelected = selected === displayIdx;
+          const isAnswer = optionIdx === p.answer;
+          let cls = "bg-[var(--surface)] shadow-sm";
+          if (submitted && isAnswer)
+            cls = "bg-[var(--good-bg)] ring-2 ring-[var(--good)]";
+          else if (submitted && isSelected && !isAnswer)
+            cls = "bg-[var(--bad-bg)] ring-2 ring-[var(--bad)]";
+          else if (isSelected) cls = "bg-[var(--surface-alt)] ring-2 ring-[var(--accent)]";
+          return (
+            <button
+              key={displayIdx}
+              type="button"
+              role="radio"
+              aria-checked={isSelected}
+              disabled={submitted}
+              onClick={() => setSelected(displayIdx)}
+              className={`flex min-h-12 items-center gap-3 rounded-xl px-4 py-3 text-left text-base ${cls}`}
+            >
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-alt)] font-mono text-sm font-bold">
+                {"ABCD"[displayIdx]}
+              </span>
+              <span className="flex-1">{p.options[optionIdx]}</span>
+              {submitted && isAnswer && (
+                <span className="font-bold text-[var(--good)]">✓</span>
+              )}
+              {submitted && isSelected && !isAnswer && (
+                <span className="font-bold text-[var(--bad)]">✗</span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {!submitted ? (
+        <button
+          type="button"
+          disabled={selected === null}
+          onClick={() => {
+            setSubmitted(true);
+            props.onRecord(correct, p.options[order[selected ?? 0] ?? 0] ?? "", false);
+          }}
+          className="mt-4 min-h-12 w-full rounded-xl bg-[var(--yellow)] px-5 py-3 text-base font-bold text-[var(--on-yellow)] disabled:opacity-40"
+        >
+          {selected === null ? "先选一个选项" : "提交答案"}
+        </button>
+      ) : (
+        <div
+          className={`mt-4 rounded-xl px-4 py-3 ${
+            correct ? "bg-[var(--good-bg)]" : "bg-[var(--bad-bg)]"
+          }`}
+          role="status"
+        >
+          <p
+            className={`text-base font-bold ${
+              correct ? "text-[var(--good)]" : "text-[var(--bad)]"
+            }`}
+          >
+            {correct ? "答对了" : "答错了，已收进错题本"}
+          </p>
+          <p className="mt-1 text-sm leading-6">{p.explanation}</p>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSelected(null);
+                setSubmitted(false);
+                setRound((r) => r + 1);
+              }}
+              className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm font-medium shadow-sm"
+            >
+              打乱选项再做一次
+            </button>
+            {!correct && (
+              <button
+                type="button"
+                onClick={props.onRedoVariant}
+                className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-medium text-[var(--on-accent)]"
+              >
+                换个问法重做
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface JudgeResult {
+  input: string;
+  expected: string;
+  actual: string;
+  ok: boolean;
+  errorLine?: number;
+  errorKind?: string;
+  errorMessage?: string;
+}
+
+function ProgramView(props: {
+  problem: ProgramProblem;
+  seed: number;
+  onRecord: (correct: boolean, answer: string, viewedSolution: boolean) => void;
+  onRedoVariant: () => void;
+}) {
+  const p = props.problem;
+  const variantData =
+    props.seed > 0 && p.variant ? p.variant(props.seed) : null;
+  const sampleInput = variantData?.sampleInput ?? p.sampleInput;
+  const sampleOutput = variantData?.sampleOutput ?? p.sampleOutput;
+  const tests = variantData?.tests ?? p.tests;
+
+  const [code, setCode] = useState(p.starter ?? "");
+  const [showHint, setShowHint] = useState(false);
+  const [showSolution, setShowSolution] = useState(false);
+  const [viewedSolution, setViewedSolution] = useState(false);
+  const [results, setResults] = useState<JudgeResult[] | null>(null);
+  const [judged, setJudged] = useState(false);
+  const [sampleResult, setSampleResult] = useState<JudgeResult | null>(null);
+
+  const runOne = (input: string, expected: string): JudgeResult => {
+    const r = runPython(code, input);
+    if (!r.ok)
+      return {
+        input,
+        expected,
+        actual: r.output,
+        ok: false,
+        errorLine: r.error?.line,
+        errorKind: r.error?.kind,
+        errorMessage: r.error?.message,
+      };
+    return {
+      input,
+      expected,
+      actual: r.output,
+      ok: normalizeOutput(r.output) === normalizeOutput(expected),
+    };
+  };
+
+  const allPass = results !== null && results.every((r) => r.ok);
+  const firstFail = results?.find((r) => !r.ok);
+
+  return (
+    <div className="mt-3">
+      <p className="text-base leading-7">{p.prompt}</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <div className="rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm">
+          <p className="text-xs font-bold text-[var(--dim)]">样例输入</p>
+          <pre className="mt-1 whitespace-pre-wrap font-mono text-sm leading-6">
+            {sampleInput || "（无输入）"}
+          </pre>
+        </div>
+        <div className="rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm">
+          <p className="text-xs font-bold text-[var(--dim)]">样例输出</p>
+          <pre className="mt-1 whitespace-pre-wrap font-mono text-sm leading-6">
+            {sampleOutput || "（空）"}
+          </pre>
+        </div>
+      </div>
+
+      <CodeEditor code={code} onChange={setCode} />
+
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setSampleResult(runOne(sampleInput, sampleOutput));
+            setResults(null);
+            setJudged(false);
+          }}
+          className="min-h-12 flex-1 rounded-xl bg-[var(--surface)] px-4 py-3 text-base font-medium shadow-sm"
+        >
+          运行样例
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const judgedResults = tests.map((t) => runOne(t.input, t.output));
+            setResults(judgedResults);
+            setSampleResult(null);
+            setJudged(true);
+            props.onRecord(
+              judgedResults.every((r) => r.ok),
+              code,
+              viewedSolution,
+            );
+          }}
+          className="min-h-12 flex-[2] rounded-xl bg-[var(--yellow)] px-4 py-3 text-base font-bold text-[var(--on-yellow)]"
+        >
+          提交判题（{tests.length} 组测试）
+        </button>
+      </div>
+
+      {sampleResult && (
+        <div
+          className={`mt-3 rounded-xl px-4 py-3 ${
+            sampleResult.ok ? "bg-[var(--good-bg)]" : "bg-[var(--bad-bg)]"
+          }`}
+          role="status"
+        >
+          <p className="text-sm font-bold">
+            {sampleResult.ok
+              ? "样例通过，可以提交判题了"
+              : sampleResult.errorMessage
+                ? `运行出错（第 ${sampleResult.errorLine} 行 · ${sampleResult.errorKind}）`
+                : "样例输出和期望不一致"}
+          </p>
+          {sampleResult.errorMessage ? (
+            <p className="mt-1 text-sm leading-6">{sampleResult.errorMessage}</p>
+          ) : (
+            !sampleResult.ok && (
+              <p className="mt-1 whitespace-pre-wrap font-mono text-sm leading-6">
+                你的输出：{sampleResult.actual || "（没有输出）"}
+                {"\n"}期望输出：{sampleResult.expected || "（空）"}
+              </p>
+            )
+          )}
+        </div>
+      )}
+
+      {judged && results && (
+        <div
+          className={`mt-3 rounded-xl px-4 py-3 ${
+            allPass ? "bg-[var(--good-bg)]" : "bg-[var(--bad-bg)]"
+          }`}
+          role="status"
+        >
+          <p
+            className={`text-base font-bold ${
+              allPass ? "text-[var(--good)]" : "text-[var(--bad)]"
+            }`}
+          >
+            {allPass
+              ? `全部通过（${results.length}/${results.length}）`
+              : `通过 ${results.filter((r) => r.ok).length}/${results.length} 组，已收进错题本`}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {results.map((r, i) => (
+              <span
+                key={i}
+                className={`rounded-full px-2 py-0.5 font-mono text-xs ${
+                  r.ok
+                    ? "bg-[var(--good)] text-white"
+                    : "bg-[var(--bad)] text-white"
+                }`}
+              >
+                测试{i + 1} {r.ok ? "✓" : "✗"}
+              </span>
+            ))}
+          </div>
+          {firstFail && (
+            <div className="mt-3 text-sm leading-6">
+              {firstFail.errorMessage ? (
+                <>
+                  <p className="font-bold">
+                    错在哪一步：第 {firstFail.errorLine} 行 · {firstFail.errorKind}
+                  </p>
+                  <p>{firstFail.errorMessage}</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-bold">第一组没通过的测试对照：</p>
+                  <pre className="mt-1 whitespace-pre-wrap font-mono text-sm leading-6">
+                    输入：{firstFail.input || "（无）"}
+                    {"\n"}你的输出：{firstFail.actual || "（没有输出）"}
+                    {"\n"}期望输出：{firstFail.expected || "（空）"}
+                  </pre>
+                </>
+              )}
+              <p className="mt-2 font-bold">对照检查这几步套路有没有用错：</p>
+              <ul className="mt-1 list-disc pl-5">
+                {p.pitfalls.map((pitfall, i) => (
+                  <li key={i}>{pitfall}</li>
+                ))}
+              </ul>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSolution(true);
+                    setViewedSolution(true);
+                  }}
+                  className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm font-medium shadow-sm"
+                >
+                  逐行对照参考解法
+                </button>
+                <button
+                  type="button"
+                  onClick={props.onRedoVariant}
+                  className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-medium text-[var(--on-accent)]"
+                >
+                  换个数字再练
+                </button>
+              </div>
+            </div>
+          )}
+          {allPass && (
+            <div className="mt-2">
+              <p className="text-sm leading-6">
+                {viewedSolution
+                  ? "这次看了参考解法才通过，去换个数字再练一遍，独立做对才算真会。"
+                  : "独立做对了。想巩固的话换个数字再练一遍。"}
+              </p>
+              <button
+                type="button"
+                onClick={props.onRedoVariant}
+                className="mt-2 min-h-11 rounded-xl bg-[var(--surface)] px-4 py-2 text-sm font-medium shadow-sm"
+              >
+                换个数字再练
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="mt-4 flex gap-2">
+        <button
+          type="button"
+          aria-expanded={showHint}
+          onClick={() => setShowHint((v) => !v)}
+          className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm shadow-sm"
+        >
+          {showHint ? "收起提示" : "看提示"}
+        </button>
+        <button
+          type="button"
+          aria-expanded={showSolution}
+          onClick={() => {
+            setShowSolution((v) => !v);
+            setViewedSolution(true);
+          }}
+          className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm shadow-sm"
+        >
+          {showSolution ? "收起参考解法" : "看参考解法（考试版＋原理版）"}
+        </button>
+      </div>
+      {showHint && (
+        <p className="mt-2 rounded-xl bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
+          {p.hint}
+        </p>
+      )}
+      {showSolution && (
+        <div className="mt-3">
+          <p className="mb-1.5 text-sm font-bold text-[var(--accent)]">
+            考试版（压缩写法）
+          </p>
+          <CodeBlock code={p.solution} lineNumbers />
+          {p.principleSolution && (
+            <>
+              <p className="mb-1.5 mt-4 text-sm font-bold text-[var(--dim)]">
+                原理版对照（同一逻辑展开成基础循环）
+              </p>
+              <CodeBlock code={p.principleSolution} lineNumbers />
+            </>
+          )}
+          <h3 className="mt-4 text-base font-bold">逐行对照讲解</h3>
+          <ol className="mt-2 grid gap-2">
+            {p.steps.map((step, i) => (
+              <li
+                key={i}
+                className="flex gap-3 rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-mono text-xs font-bold text-[var(--on-accent)]">
+                  {i + 1}
+                </span>
+                <span className="text-sm leading-6">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const SYMBOLS = [
+  { label: "缩进", insert: "    " },
+  { label: ":", insert: ":" },
+  { label: "(", insert: "(" },
+  { label: ")", insert: ")" },
+  { label: "[", insert: "[" },
+  { label: "]", insert: "]" },
+  { label: "=", insert: "=" },
+  { label: "==", insert: "==" },
+  { label: "%", insert: "%" },
+  { label: "//", insert: "//" },
+  { label: "+=", insert: "+=" },
+  { label: '"', insert: '"' },
+  { label: ",", insert: "," },
+  { label: ".", insert: "." },
+  { label: "<", insert: "<" },
+  { label: ">", insert: ">" },
+  { label: "_", insert: "_" },
+];
+
+function CodeEditor(props: { code: string; onChange: (code: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const gutterRef = useRef<HTMLDivElement>(null);
+  const lineCount = Math.max(props.code.split("\n").length, 8);
+
+  const insertAtCursor = (text: string) => {
+    const el = ref.current;
+    if (!el) {
+      props.onChange(props.code + text);
+      return;
+    }
+    const start = el.selectionStart ?? props.code.length;
+    const end = el.selectionEnd ?? start;
+    const next = props.code.slice(0, start) + text + props.code.slice(end);
+    props.onChange(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.selectionStart = start + text.length;
+      el.selectionEnd = start + text.length;
+    });
+  };
+
+  return (
+    <div className="mt-4">
+      <div className="flex overflow-hidden rounded-xl bg-[var(--code-bg)]">
+        <div
+          ref={gutterRef}
+          aria-hidden="true"
+          className="max-h-80 select-none overflow-hidden px-2 py-3 text-right font-mono text-sm leading-6 text-white/35"
+        >
+          {Array.from({ length: lineCount }, (_, i) => (
+            <div key={i}>{i + 1}</div>
+          ))}
+        </div>
+        <textarea
+          ref={ref}
+          aria-label="代码编辑区"
+          value={props.code}
+          onChange={(e) => props.onChange(e.target.value)}
+          onScroll={(e) => {
+            if (gutterRef.current)
+              gutterRef.current.scrollTop = e.currentTarget.scrollTop;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Tab") {
+              e.preventDefault();
+              insertAtCursor("    ");
+            } else if (e.key === "Enter") {
+              const el = e.currentTarget;
+              const start = el.selectionStart ?? 0;
+              const before = props.code.slice(0, start);
+              const currentLine = before.split("\n").pop() ?? "";
+              const indent = /^ */.exec(currentLine)?.[0] ?? "";
+              const extra = currentLine.trimEnd().endsWith(":") ? "    " : "";
+              if (indent || extra) {
+                e.preventDefault();
+                insertAtCursor("\n" + indent + extra);
+              }
+            }
+          }}
+          placeholder={"在这里写你的代码\n比如：\nn = int(input())\nprint(n)"}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          rows={10}
+          className="max-h-80 min-h-56 w-full resize-y bg-transparent px-2 py-3 font-mono text-sm leading-6 text-[var(--code-text)] outline-none placeholder:text-white/30"
+        />
+      </div>
+      <div
+        className="mt-2 flex flex-wrap gap-1.5"
+        role="group"
+        aria-label="常用符号"
+      >
+        {SYMBOLS.map((s) => (
+          <button
+            key={s.label}
+            type="button"
+            aria-label={`插入${s.label}`}
+            onClick={() => insertAtCursor(s.insert)}
+            className="min-h-9 min-w-9 rounded-lg bg-[var(--surface)] px-2 py-1 font-mono text-sm shadow-sm"
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
