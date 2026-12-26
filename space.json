@@ -1,0 +1,8 @@
+{
+  "description": "Python 刷题空间：前五关打地基，后三关考试写法专项（map、推导式、f-string、lambda 排序、集合、字符串方法、字典进阶、异常与文件），每道程序题考试版与原理版双解法对照，含知识点总结与错题本。",
+  "entry": "client/dist/index.html",
+  "name": "Python 零基础刷题",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "python-ling-ji-chu-shua-ti"
+}
