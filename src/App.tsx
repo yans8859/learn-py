@@ -453,7 +453,7 @@ function PracticeList(props: {
     <section className="mt-5">
       <h2 className="font-serif text-xl font-bold">题单</h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        第 1-5 关打地基，第 6-8 关考试写法专项。每关刷题前先点「刷本关前先看」，原理版＋考试版对照看懂了再做题。
+        第 1-5 关打地基，第 6-8 关考试写法专项，第 9 关判题实战（严格逐字符判题双档）。每关刷题前先点「刷本关前先看」，原理版＋考试版对照看懂了再做题。
       </p>
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="按关卡筛选">
         <FilterChip label="全部关卡" active={level === 0} onClick={() => setLevel(0)} />
@@ -900,6 +900,20 @@ const SUMMARY_SECTIONS: SummarySection[] = [
       "报错先看最后一行说的是什么，再看行号指的那一行",
     ],
     patternIds: ["errors"],
+  },
+  {
+    title: "判题系统避坑（严格判题）",
+    points: [
+      "`input()` 不带提示词：`input('请输入')` 的提示会进输出，严格比对直接错，判题一律裸 `input()`",
+      "输出对齐示例：示例几行就输出几行，空格分隔还是换行、保留几位小数，照示例抄格式；末尾多一个空格也算错",
+      "高频拼写逐个默念核对：`isdigit`（不是 indigit）、`endswith`、`strip`、`split`、`remove`、`discard`、`print`、`def`、`elif`、`return`",
+      "冒号与缩进：`def`/`if`/`elif`/`else`/`for`/`while` 行尾加冒号；`elif` 必须带条件，`else` 不带",
+      "变量名一致：定义时叫 `word` 后面就不能写 `w`；函数名大小写照题目抄",
+      "先看输入格式再写读入：单个数 / 空格分隔一行 / 逗号或分号分隔 / 两行 / 哨兵词结束，五种读法不同",
+      "分支覆盖自查：每个 if 分支、每个特殊情况（哨兵词、不规则、空结果）至少拿一个样例走一遍，拼写错当场暴露",
+      "盲判自查顺序（只知对错不知输入输出时）：先查拼写 → 再查输入格式 → 再查输出格式 → 最后才怀疑算法，不要先猜格式乱改",
+    ],
+    patternIds: ["judge-practice"],
   },
   {
     title: "代码规范 PEP 8（不是错，是好看）",
@@ -1576,6 +1590,23 @@ interface JudgeResult {
   errorMessage?: string;
 }
 
+// 严格判题：只去末尾换行，其余逐字符相等（空格、行内格式都算）
+function strictNormalize(s: string): string {
+  return s.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+}
+function firstDiffIndex(a: string, b: string): number {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return i;
+  return a.length === b.length ? -1 : n;
+}
+function showChar(c: string | undefined): string {
+  if (c === undefined) return "（没有了）";
+  if (c === " ") return "空格";
+  if (c === "\n") return "换行";
+  if (c === "\t") return "制表符";
+  return `「${c}」`;
+}
+
 function ProgramView(props: {
   problem: ProgramProblem;
   seed: number;
@@ -1594,6 +1625,7 @@ function ProgramView(props: {
   const [showSolution, setShowSolution] = useState(false);
   const [viewedSolution, setViewedSolution] = useState(false);
   const [results, setResults] = useState<JudgeResult[] | null>(null);
+  const [judgeMode, setJudgeMode] = useState<"learn" | "blind">("learn");
   const [judged, setJudged] = useState(false);
   const [sampleResult, setSampleResult] = useState<JudgeResult | null>(null);
 
@@ -1613,7 +1645,9 @@ function ProgramView(props: {
       input,
       expected,
       actual: r.output,
-      ok: normalizeOutput(r.output) === normalizeOutput(expected),
+      ok: p.strict
+        ? strictNormalize(r.output) === strictNormalize(expected)
+        : normalizeOutput(r.output) === normalizeOutput(expected),
     };
   };
 
@@ -1623,6 +1657,26 @@ function ProgramView(props: {
   return (
     <div className="mt-3">
       <p className="text-base leading-7">{p.prompt}</p>
+      {p.strict && (
+        <div className="mt-3 flex gap-2" role="group" aria-label="判题模式">
+          <button
+            type="button"
+            aria-pressed={judgeMode === "learn"}
+            onClick={() => setJudgeMode("learn")}
+            className={`min-h-11 flex-1 rounded-xl px-3 py-2 text-sm shadow-sm ${judgeMode === "learn" ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]" : "bg-[var(--surface)]"}`}
+          >
+            学习档（看差异）
+          </button>
+          <button
+            type="button"
+            aria-pressed={judgeMode === "blind"}
+            onClick={() => setJudgeMode("blind")}
+            className={`min-h-11 flex-1 rounded-xl px-3 py-2 text-sm shadow-sm ${judgeMode === "blind" ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]" : "bg-[var(--surface)]"}`}
+          >
+            模拟档（盲判，只报对错）
+          </button>
+        </div>
+      )}
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <div className="rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm">
           <p className="text-xs font-bold text-[var(--dim)]">样例输入</p>
@@ -1728,7 +1782,21 @@ function ProgramView(props: {
               </span>
             ))}
           </div>
-          {firstFail && (
+          {p.strict && judgeMode === "blind" && (
+            <ul className="mt-2 grid gap-1 text-sm leading-6">
+              {results.map((r, i) => (
+                <li key={i} className={r.ok ? "text-[var(--good)]" : "text-[var(--bad)]"}>
+                  第{i + 1}/{results.length}条 运行结果{r.ok ? "正确" : "错误"}
+                </li>
+              ))}
+              {!allPass && (
+                <li className="mt-1 text-[var(--dim)]">
+                  盲判不给输入输出。按顺序自查：先拼写 → 再输入格式 → 再输出格式 → 最后算法。查不出来切学习档看差异。
+                </li>
+              )}
+            </ul>
+          )}
+          {firstFail && !(p.strict && judgeMode === "blind") && (
             <div className="mt-3 text-sm leading-6">
               {firstFail.errorMessage ? (
                 <>
@@ -1745,6 +1813,17 @@ function ProgramView(props: {
                     {"\n"}你的输出：{firstFail.actual || "（没有输出）"}
                     {"\n"}期望输出：{firstFail.expected || "（空）"}
                   </pre>
+                  {p.strict &&
+                    (() => {
+                      const a = strictNormalize(firstFail.actual);
+                      const b = strictNormalize(firstFail.expected);
+                      const d = firstDiffIndex(a, b);
+                      return d >= 0 ? (
+                        <p className="mt-1">
+                          第一个不同在第 {d + 1} 个字符：你的是 {showChar(a[d])}，期望的是 {showChar(b[d])}。严格判题逐字符比对，空格和换行都算。
+                        </p>
+                      ) : null;
+                    })()}
                 </>
               )}
               <p className="mt-2 font-bold">对照检查这几步套路有没有用错：</p>

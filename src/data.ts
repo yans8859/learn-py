@@ -21,6 +21,7 @@ export const LEVELS: LevelInfo[] = [
   { level: 6, title: "考试写法一：压缩标配", desc: "map/filter 读入、列表推导式、f-string 格式化、内置函数、sorted 的 key+lambda" },
   { level: 7, title: "考试写法二：方法与集合", desc: "切片步长、集合交并差、字符串方法、字典 items 按值排序、enumerate 与 zip" },
   { level: 8, title: "进阶综合", desc: "函数默认参数与 *args、try/except 容错、文件读写、递归、二维推导、浅拷贝与 is" },
+  { level: 9, title: "判题实战", desc: "严格逐字符判题双档：学习档看期望与实际差异，模拟档盲判只报第几条对错；找错与方法名默写" },
 ];
 
 export interface Pattern {
@@ -1149,6 +1150,30 @@ for (const pattern of PATTERNS) {
   }
 }
 
+PATTERNS.push({
+  id: "judge-practice",
+  level: 9,
+  title: "判题实战：严格判题不丢分",
+  oneLiner: "判题系统逐字符比对输出：input() 不带提示、先看输入格式、拼写逐个核对、每个分支拿样例走一遍。",
+  code: `# 提交前自查顺序（盲判只知对错时）：
+# 1. 先查拼写：isdigit / endswith / strip / split / print
+# 2. 再查输入格式：单个数 / 空格一行 / 分隔符 / 两行 / 哨兵词
+# 3. 再查输出格式：几行、空格还是换行、保留几位小数
+# 4. 最后才怀疑算法
+# 分支覆盖：每个 if 分支、每个特殊情况（哨兵词、不规则、空结果）
+# 至少拿一个样例走一遍，拼写错当场暴露。`,
+  examCode: `w = input().strip()   # 裸 input()，不带提示词
+print(w + 's')        # 输出格式照样例：几行就几行`,
+  compressNote: "判题实战没有压缩写法，拼的是格式对齐：输入格式决定读法，输出格式照样例抄，拼写和冒号逐个核对。",
+  example: "普通情况全错、特殊情况（提前 return 的分支）全对，先怀疑什么？",
+  steps: [
+    "先怀疑拼写：特殊情况在函数最前面 return，不经过后面的方法调用；普通情况第一个碰的方法名拼错（如 endwith），普通全崩、特殊照常对，看起来像格式问题其实是拼写。",
+    "盲判自查顺序：先拼写 → 再输入格式 → 再输出格式 → 最后算法。不要先猜格式乱改。",
+    "学习档判题会显示期望与实际并标出第一个不同字符；模拟档只报第几条对错，复刻判题系统，练没反馈时自查。",
+  ],
+  pitfall: "input('请输入') 的提示词会进输出，严格比对直接错。判题一律裸 input()；输出末尾多一个空格、少一位小数也算错。",
+});
+
 // ---------- problems ----------
 
 export interface TestCase {
@@ -1194,6 +1219,8 @@ export interface ProgramProblem extends ProblemBase {
   steps: string[];
   pitfalls: string[];
   variant?: (seed: number) => VariantData;
+  /** 严格判题：逐字符比对（只去末尾换行），学习档/模拟档双档 */
+  strict?: boolean;
 }
 
 export type Problem = ChoiceProblem | ProgramProblem;
@@ -3718,6 +3745,568 @@ print(len(result))`,
 
 
 // 旧题解法升级：考试版作参考解法，原理版（原基础写法）放旁边对照。
+CHOICE.push(
+  // ---------- 第 9 关 判题实战：同类选择题（改面） ----------
+  {
+    id: "c-judge-set-xor", kind: "choice", level: 9, stage: "混排",
+    title: "集合对称差 ^", patternId: "judge-practice",
+    prompt: "下面代码输出什么？",
+    code: `print({1, 2, 3} ^ {2, 3, 4})`,
+    options: ["{2, 3}", "{1, 4}", "{1, 2, 3, 4}", "{1}"],
+    answer: 1,
+    explanation: "^ 是对称差：只在一个集合里出现的元素留下，两个集合都有的去掉。共有的是 2、3，去掉后剩 {1, 4}。顺带记齐：& 交集、| 并集、- 差集、^ 对称差。",
+  },
+  {
+    id: "c-judge-dict-kv", kind: "choice", level: 9, stage: "混排",
+    title: "keys 与 values 列表拼接", patternId: "judge-practice",
+    prompt: "下面代码输出什么？",
+    code: `d = {'a': 1, 'b': 2}
+print(list(d.keys()) + list(d.values()))`,
+    options: ["['a', 1, 'b', 2]", "['a', 'b', 1, 2]", "[('a', 1), ('b', 2)]", "报错"],
+    answer: 1,
+    explanation: "keys() 取所有键转列表得 ['a', 'b']，values() 取所有值得 [1, 2]，两个列表用 + 是前后拼接，不是交叉合并。",
+  },
+  {
+    id: "c-judge-min", kind: "choice", level: 9, stage: "混排",
+    title: "min() 对列表和字符串", patternId: "judge-practice",
+    prompt: "下面代码输出什么？",
+    code: `print(min([3, 1, 2]), min('cab'))`,
+    options: ["1 a", "3 c", "1 c", "报错"],
+    answer: 0,
+    explanation: "min() 取最小值：列表里最小是 1；字符串按字符编码比较，'a' 最小。max() 同理取最大。",
+  },
+  {
+    id: "c-judge-chain", kind: "choice", level: 9, stage: "混排",
+    title: "字符串方法链式调用", patternId: "judge-practice",
+    prompt: "下面代码输出什么？",
+    code: `print('  AbC '.strip().upper().replace('B', 'x'))`,
+    options: ["'  AxC '", "'ABC'", "'AxC'", "'abc'"],
+    answer: 2,
+    explanation: "链式调用从左往右一步步走：strip() 去两头空格得 'AbC'，upper() 全大写得 'ABC'，replace('B','x') 把 B 换成 x 得 'AxC'。",
+  },
+  {
+    id: "c-judge-keyword", kind: "choice", level: 9, stage: "混排",
+    title: "哪个是关键字", patternId: "judge-practice",
+    prompt: "下列哪个不能用作变量名？",
+    options: ["print", "input", "if", "type"],
+    answer: 2,
+    explanation: "if 是语言保留的关键字，不能当变量名。print、input、type 是内置函数名，虽然不建议覆盖，但语法上能当变量名。常见关键字：if/for/while/def/return/class/import。",
+  },
+  {
+    id: "c-judge-slice-step", kind: "choice", level: 9, stage: "混排",
+    title: "切片带步长", patternId: "judge-practice",
+    prompt: "下面代码输出什么？",
+    code: `s = 'abcdefgh'
+print(s[2:8:2])`,
+    options: ["'ceg'", "'cegi'", "'bdf'", "'cdefgh'"],
+    answer: 0,
+    explanation: "切片三个数是起始 2、结束 8（不含）、步长 2：取下标 2、4、6，对应 c、e、g。切片永远左闭右开，终点不算进去。",
+  },
+  {
+    id: "c-judge-param", kind: "choice", level: 9, stage: "混排",
+    title: "形参与实参", patternId: "judge-practice",
+    prompt: "def f(a, b): 中 a、b 叫什么？调用 f(1, 2) 时 1、2 叫什么？",
+    options: ["实参、形参", "形参、实参", "都是形参", "都是实参"],
+    answer: 1,
+    explanation: "定义时括号里的是占位的名字、还没真正的值，叫形参（形式参数）；调用时传进去的实际值叫实参（实际参数）。",
+  },
+  {
+    id: "c-judge-index-find", kind: "choice", level: 9, stage: "混排",
+    title: "index 与 find 找不到时", patternId: "judge-practice",
+    prompt: "执行 'abc'.index('x') 和 'abc'.find('x')，结果分别是？",
+    options: ["都返回 -1", "都报错", "index 报错，find 返回 -1", "index 返回 -1，find 报错"],
+    answer: 2,
+    explanation: "index 找不到就抛 ValueError 报错，find 找不到返回 -1。记法：index 找不到就闹，find 找不到回 -1。",
+  },
+  {
+    id: "c-judge-split-type", kind: "choice", level: 9, stage: "混排",
+    title: "split 返回什么类型", patternId: "judge-practice",
+    prompt: "下面代码输出什么？",
+    code: `print('a,b,c'.split(','))`,
+    options: ["('a', 'b', 'c')", "['a', 'b', 'c']", "'abc'", "{'a', 'b', 'c'}"],
+    answer: 1,
+    explanation: "split() 按分隔符切开，固定返回列表（方括号），不是元组。想要元组得自己 tuple(...) 转。",
+  },
+  {
+    id: "c-judge-remove-discard", kind: "choice", level: 9, stage: "混排",
+    title: "集合 remove 与 discard", patternId: "judge-practice",
+    prompt: "集合 s 里没有元素 x，执行 s.remove(x) 和 s.discard(x) 分别会？",
+    options: ["都报错", "都不报错", "remove 报错，discard 不报错", "remove 不报错，discard 报错"],
+    answer: 2,
+    explanation: "remove 删指定元素、不存在就报错；discard 也删指定元素、不存在悄悄没事。和 index/find 一个套路：remove 像 index，discard 像 find。pop() 是随机删一个，clear() 全清空。",
+  },
+  {
+    id: "c-judge-list-slice", kind: "choice", level: 9, stage: "混排",
+    title: "列表切片左闭右开", patternId: "judge-practice",
+    prompt: "下面代码输出什么？",
+    code: `lst = [0, 1, 2, 3, 4]
+print(lst[1:4])`,
+    options: ["[0, 1, 2]", "[1, 2, 3, 4]", "[1, 2, 3]", "[2, 3, 4]"],
+    answer: 2,
+    explanation: "下标从 0 开始数，lst[1:4] 取下标 1、2、3（左闭右开，不含下标 4），对应元素 1、2、3。",
+  },
+  {
+    id: "c-judge-str-immutable", kind: "choice", level: 9, stage: "混排",
+    title: "字符串不可变", patternId: "judge-practice",
+    prompt: "s = 'abc'，下面哪句会报错？",
+    options: ["s = s + 'd'", "s[0] = 'A'", "print(s[0])", "print(len(s))"],
+    answer: 1,
+    explanation: "字符串不可变，不能改某个位置的字符，s[0] = 'A' 报 TypeError。s = s + 'd' 是拼出新字符串再重新赋值，没问题。列表可变、字符串和元组不可变。",
+  },
+  {
+    id: "c-judge-insert", kind: "choice", level: 9, stage: "混排",
+    title: "insert 在下标处插入", patternId: "judge-practice",
+    prompt: "下面代码输出什么？",
+    code: `lst = [0, 1, 2]
+lst.insert(1, 9)
+print(lst)`,
+    options: ["[9, 0, 1, 2]", "[0, 9, 1, 2]", "[0, 1, 9, 2]", "[0, 1, 2, 9]"],
+    answer: 1,
+    explanation: "insert(1, 9) 在下标 1 的位置插入 9，原来下标 1 往后的元素往后挪一位。下标 1 是第二个位置，所以 9 插在 0 和 1 之间。",
+  },
+  // ---------- 第 9 关 找错题：每题 1 处错，选哪行 ----------
+  {
+    id: "c-judge-err-isdigit", kind: "choice", level: 9, stage: "混排",
+    title: "找错：判断数字的方法名", patternId: "judge-practice",
+    prompt: "下面代码有 1 处错，在第几行？",
+    code: `s = input()
+if s.indigit():
+    print(int(s) * 2)
+else:
+    print('不是数字')`,
+    options: ["第 1 行", "第 2 行", "第 3 行", "第 5 行"],
+    answer: 1,
+    explanation: "第 2 行 indigit 拼错了，正确是 isdigit（is + digit）。方法名拼错会报 AttributeError，判题时整条测试全错。",
+  },
+  {
+    id: "c-judge-err-endswith", kind: "choice", level: 9, stage: "混排",
+    title: "找错：判断结尾的方法名", patternId: "judge-practice",
+    prompt: "下面代码有 1 处错，在第几行？",
+    code: `def plural(w):
+    if w.endwith('y'):
+        return w[:-1] + 'ies'
+    return w + 's'`,
+    options: ["第 1 行", "第 2 行", "第 3 行", "第 4 行"],
+    answer: 1,
+    explanation: "第 2 行 endwith 拼错了，正确是 endswith（ends + with）。这种错最阴：不经过这一行的分支（特殊情况提前 return）照常对，普通情况全崩，看起来像格式问题，其实是拼写。",
+  },
+  {
+    id: "c-judge-err-colon", kind: "choice", level: 9, stage: "混排",
+    title: "找错：函数定义行", patternId: "judge-practice",
+    prompt: "下面代码有 1 处错，在第几行？",
+    code: `def square(x)
+    return x * x
+print(square(3))`,
+    options: ["第 1 行", "第 2 行", "第 3 行", "没有错"],
+    answer: 0,
+    explanation: "第 1 行 def 行尾缺冒号。def/if/elif/else/for/while 行尾都要加冒号，漏了直接 SyntaxError。",
+  },
+  {
+    id: "c-judge-err-elif", kind: "choice", level: 9, stage: "混排",
+    title: "找错：elif 不带条件", patternId: "judge-practice",
+    prompt: "下面代码有 1 处错，在第几行？",
+    code: `score = int(input())
+if score >= 60:
+    print('及格')
+elif:
+    print('不及格')`,
+    options: ["第 1 行", "第 2 行", "第 4 行", "第 5 行"],
+    answer: 2,
+    explanation: "第 4 行 elif 必须带条件，没条件的是 else。记法：elif = else + if，后面永远跟条件；兜底用 else。",
+  },
+  {
+    id: "c-judge-err-varname", kind: "choice", level: 9, stage: "混排",
+    title: "找错：变量名不一致", patternId: "judge-practice",
+    prompt: "下面代码有 1 处错，在第几行？",
+    code: `word = input()
+print(w + 's')`,
+    options: ["第 1 行", "第 2 行", "两行都有错", "没有错"],
+    answer: 1,
+    explanation: "第 2 行 w 没定义过：读入时变量叫 word，后面就必须写 word。变量名定义和使用要一字不差，改名时全改。",
+  },
+  {
+    id: "c-judge-err-prompt", kind: "choice", level: 9, stage: "混排",
+    title: "找错：判题带提示词", patternId: "judge-practice",
+    prompt: "判题系统里下面代码有 1 处错，在第几行？",
+    code: `x = int(input('请输入一个数：'))
+print(x * 2)`,
+    options: ["第 1 行", "第 2 行", "两行都有错", "没有错"],
+    answer: 0,
+    explanation: "第 1 行 input() 带了提示词，提示文字会进输出，严格比对直接错。判题一律裸 input()，不带任何提示。",
+  },
+  {
+    id: "c-judge-err-print", kind: "choice", level: 9, stage: "混排",
+    title: "找错：输出函数名", patternId: "judge-practice",
+    prompt: "下面代码有 1 处错，在第几行？",
+    code: `result = 3 + 4
+prin(result)`,
+    options: ["第 1 行", "第 2 行", "两行都有错", "没有错"],
+    answer: 1,
+    explanation: "第 2 行 prin 拼错了，正确是 print。内置函数名拼错报 NameError。",
+  },
+  {
+    id: "c-judge-err-irregular", kind: "choice", level: 9, stage: "混排",
+    title: "找错：不规则形式写错", patternId: "judge-practice",
+    prompt: "下面代码有 1 处错，在第几行？",
+    code: `def third_person(v):
+    if v == 'have':
+        return 'had'
+    return v + 's'`,
+    options: ["第 1 行", "第 2 行", "第 3 行", "第 4 行"],
+    answer: 2,
+    explanation: "第 3 行 have 的第三人称单数是 has，had 是过去式。不规则形式要单独记，写完拿样例走一遍每个分支。",
+  },
+  {
+    id: "c-judge-err-nocall", kind: "choice", level: 9, stage: "混排",
+    title: "找错：方法没调用", patternId: "judge-practice",
+    prompt: "下面代码有 1 处错，在第几行？",
+    code: `s = input()
+s = s.strip
+print(s)`,
+    options: ["第 1 行", "第 2 行", "第 3 行", "没有错"],
+    answer: 1,
+    explanation: "第 2 行 s.strip 没加括号，只是拿到方法本身没有调用，s 会变成一个方法对象。方法调用必须带 ()。",
+  },
+  {
+    id: "c-judge-err-sum-str", kind: "choice", level: 9, stage: "混排",
+    title: "找错：字符串列表直接求和", patternId: "judge-practice",
+    prompt: "下面代码有 1 处错，在第几行？",
+    code: `lst = input().split(',')
+print(sum(lst))`,
+    options: ["第 1 行", "第 2 行", "两行都有错", "没有错"],
+    answer: 1,
+    explanation: "split 切出来的元素还是字符串，sum(字符串列表) 报错。要先转整数：sum(map(int, lst))。读入数字三步：split 切开、map(int) 转换、list() 装好。",
+  },
+  // ---------- 第 9 关 方法名默写 ----------
+  {
+    id: "c-judge-spell-isdigit", kind: "choice", level: 9, stage: "混排",
+    title: "默写：判断全是数字", patternId: "judge-practice",
+    prompt: "判断字符串 s 全是数字：s.____()，空里填哪个？",
+    options: ["indigit", "isdigit", "isnumber", "digit"],
+    answer: 1,
+    explanation: "isdigit = is + digit（是数字）。别写成 indigit，判题拼错整条全错。",
+  },
+  {
+    id: "c-judge-spell-endswith", kind: "choice", level: 9, stage: "混排",
+    title: "默写：判断以某后缀结尾", patternId: "judge-practice",
+    prompt: "判断字符串 s 以 'y' 结尾：s.____('y')，空里填哪个？",
+    options: ["endwith", "endswith", "ends", "withend"],
+    answer: 1,
+    explanation: "endswith = ends + with（以……结尾）。对应判断开头是 startswith。",
+  },
+  {
+    id: "c-judge-spell-strip", kind: "choice", level: 9, stage: "混排",
+    title: "默写：去两端空白", patternId: "judge-practice",
+    prompt: "去掉字符串 s 两端的空格：s.____()，空里填哪个？",
+    options: ["trim", "strip", "strips", "cut"],
+    answer: 1,
+    explanation: "strip 去两端空白（空格、换行）。读入后常写 input().strip() 防首尾空格干扰判断。",
+  },
+  {
+    id: "c-judge-spell-split", kind: "choice", level: 9, stage: "混排",
+    title: "默写：按逗号切分", patternId: "judge-practice",
+    prompt: "把字符串 s 按逗号切开：s.____(',')，空里填哪个？",
+    options: ["spilt", "split", "splits", "cut"],
+    answer: 1,
+    explanation: "split 按分隔符切分返回列表。注意字母顺序 s-p-l-i-t，别写成 spilt。",
+  },
+  {
+    id: "c-judge-spell-discard", kind: "choice", level: 9, stage: "混排",
+    title: "默写：集合删元素不报错", patternId: "judge-practice",
+    prompt: "集合 s 删元素 x、没有也不报错：s.____(x)，空里填哪个？",
+    options: ["remove", "discard", "delete", "pop"],
+    answer: 1,
+    explanation: "discard 删指定元素、不存在不报错；remove 不存在会报错。pop 是随机删一个并返回。",
+  },
+  {
+    id: "c-judge-spell-remove", kind: "choice", level: 9, stage: "混排",
+    title: "默写：集合删元素会报错", patternId: "judge-practice",
+    prompt: "集合 s 删元素 x、没有就报错：s.____(x)，空里填哪个？",
+    options: ["discard", "remove", "clear", "del"],
+    answer: 1,
+    explanation: "remove 删指定元素、不存在报错；clear 是全清空。列表也有 remove，同样删第一个匹配元素。",
+  },
+  {
+    id: "c-judge-spell-find", kind: "choice", level: 9, stage: "混排",
+    title: "默写：找不到返回 -1", patternId: "judge-practice",
+    prompt: "在字符串 s 里找 'a'、找不到返回 -1：s.____('a')，空里填哪个？",
+    options: ["index", "find", "search", "seek"],
+    answer: 1,
+    explanation: "find 找不到返回 -1；index 找不到报错。要判断在不在也可以直接用 'a' in s。",
+  },
+  {
+    id: "c-judge-spell-index", kind: "choice", level: 9, stage: "混排",
+    title: "默写：找不到报错", patternId: "judge-practice",
+    prompt: "在字符串 s 里找 'a' 的位置、找不到报错：s.____('a')，空里填哪个？",
+    options: ["find", "index", "pos", "locate"],
+    answer: 1,
+    explanation: "index 返回第一次出现的位置、找不到抛 ValueError；find 找不到返回 -1。",
+  },
+  {
+    id: "c-judge-spell-insert", kind: "choice", level: 9, stage: "混排",
+    title: "默写：列表插入元素", patternId: "judge-practice",
+    prompt: "在列表 lst 下标 1 处插入 2：lst.____(1, 2)，空里填哪个？",
+    options: ["append", "insert", "add", "push"],
+    answer: 1,
+    explanation: "insert(位置, 值) 在指定下标插入；append 是加到末尾。列表没有 add/push，那是集合和别的语言的。",
+  },
+  {
+    id: "c-judge-spell-upper", kind: "choice", level: 9, stage: "混排",
+    title: "默写：全大写", patternId: "judge-practice",
+    prompt: "把字符串 s 全变大写：s.____()，空里填哪个？",
+    options: ["toupper", "upper", "big", "caps"],
+    answer: 1,
+    explanation: "upper 全大写，lower 全小写。判断输入不分大小写时先 .lower() 再比较。",
+  },
+);
+
+PROGRAM.push(
+  // ---------- 第 9 关 判题实战：严格判题程序题（改面，逐字符比对） ----------
+  {
+    id: "p-judge-mult-sum", kind: "program", level: 9, stage: "混排", strict: true,
+    title: "判题实战：倍数求和（两行输入）", patternId: "judge-practice",
+    prompt: "严格判题：输出逐字符比对，input() 不带提示词。定义函数 sum_multiples(n, k)，返回 1~n 中能被 k 整除的数之和。主程序从键盘读入两行：第一行是 n，第二行是 k，输出函数的结果。",
+    sampleInput: "20\n4", sampleOutput: "60",
+    tests: [
+      { input: "20\n4", output: "60" },
+      { input: "15\n5", output: "30" },
+      { input: "7\n2", output: "12" },
+      { input: "1\n1", output: "1" },
+      { input: "100\n7", output: "735" },
+      { input: "9\n10", output: "0" },
+    ],
+    hint: "先看输入格式：两行、每行一个数，读两次 input()。函数里 range(1, n+1) 遍历，i % k == 0 筛出倍数再 sum。",
+    solution: `def sum_multiples(n, k):
+    return sum(i for i in range(1, n + 1) if i % k == 0)
+
+n = int(input())
+k = int(input())
+print(sum_multiples(n, k))`,
+    principleSolution: `def sum_multiples(n, k):
+    s = 0
+    for i in range(1, n + 1):
+        if i % k == 0:
+            s += i
+    return s
+
+n = int(input())
+k = int(input())
+print(sum_multiples(n, k))`,
+    steps: [
+      "函数 sum_multiples(n, k)：range(1, n+1) 是 1 到 n（左闭右开，所以 n+1）；i % k == 0 只留能被 k 整除的；sum 全部加起来。",
+      "主程序读两行：第一行 n、第二行 k，各套 int()。input() 不带提示词，提示会进输出被严格判题判错。",
+      "拿样例走：n=20、k=4，倍数是 4、8、12、16、20，和是 60。",
+      "边界自查：n=9、k=10 时一个倍数都没有，sum 空序列得 0，输出 0。",
+    ],
+    pitfalls: ["input() 带提示词，提示进输出", "range 写成 range(1, n) 漏掉 n 本身", "函数名拼错或大小写和题目不一致", "只读了一行输入"],
+  },
+  {
+    id: "p-judge-dot-semicolon", kind: "program", level: 9, stage: "混排", strict: true,
+    title: "判题实战：对应乘积和（分号分隔）", patternId: "judge-practice",
+    prompt: "严格判题：输出逐字符比对，input() 不带提示词。定义函数 dot_product(a, b)，a、b 是两个等长整数列表，返回对应位置乘积之和。主程序读入两行，每行是分号分隔的整数（两个列表等长），输出函数的结果。",
+    sampleInput: "2;3;4\n5;6;7", sampleOutput: "56",
+    tests: [
+      { input: "2;3;4\n5;6;7", output: "56" },
+      { input: "1;0;3\n4;9;2", output: "10" },
+      { input: "5\n8", output: "40" },
+      { input: "1;2;3;4\n4;3;2;1", output: "20" },
+      { input: "-1;2\n3;-4", output: "-11" },
+    ],
+    hint: "先看输入格式：分号分隔，所以 split(';') 不是 split(',')。切完还是字符串，map(int, ...) 转换；zip 配对相乘再 sum。",
+    solution: `def dot_product(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+a = list(map(int, input().split(';')))
+b = list(map(int, input().split(';')))
+print(dot_product(a, b))`,
+    principleSolution: `def dot_product(a, b):
+    s = 0
+    for i in range(len(a)):
+        s += a[i] * b[i]
+    return s
+
+a = []
+for x in input().split(';'):
+    a.append(int(x))
+b = []
+for x in input().split(';'):
+    b.append(int(x))
+print(dot_product(a, b))`,
+    steps: [
+      "读入：input().split(';') 按分号切开，map(int, ...) 把每段转整数，list() 装成列表。分隔符看题面，这题是分号不是逗号。",
+      "函数 dot_product：zip(a, b) 按位置配对，x*y 是每对乘积，sum 加起来。",
+      "样例：(2,5)、(3,6)、(4,7) 乘积 10、18、28，和是 56。",
+      "边界自查：只有一个数时 split(';') 切出单元素列表，照常算。",
+    ],
+    pitfalls: ["分隔符看错，split(',') 切不开分号", "忘了 map(int, ...) 直接拿字符串相乘", "sum 拼成 sun、函数名拼错", "input() 带提示词"],
+  },
+  {
+    id: "p-judge-plural", kind: "program", level: 9, stage: "混排", strict: true,
+    title: "判题实战：名词复数（哨兵词结束）", patternId: "judge-practice",
+    prompt: "严格判题：输出逐字符比对，input() 不带提示词。英语名词复数规则：以 s、x、z、ch、sh 结尾加 es；以辅音字母 + y 结尾，把 y 改成 ies；以 f 结尾把 f 改成 ves，以 fe 结尾把 fe 改成 ves；不规则：child→children、man→men；其他情况直接加 s。定义函数 make_plural(w) 返回复数形式。主程序循环读入单词（每行一个），逐行输出复数；读到 end 时输出「输入结束」并停止。",
+    sampleInput: "box\nbaby\nend", sampleOutput: "boxes\nbabies\n输入结束",
+    tests: [
+      { input: "box\nbaby\nend", output: "boxes\nbabies\n输入结束" },
+      { input: "cat\nend", output: "cats\n输入结束" },
+      { input: "watch\nleaf\nchild\nend", output: "watches\nleaves\nchildren\n输入结束" },
+      { input: "day\nphoto\nend", output: "days\nphotos\n输入结束" },
+      { input: "man\nknife\nbus\nend", output: "men\nknives\nbuses\n输入结束" },
+      { input: "class\ncity\nend", output: "classes\ncities\n输入结束" },
+    ],
+    hint: "分支顺序：不规则先判，fe 在 f 前面判，辅音+y 要看倒数第二个字母是不是元音。主程序 while 循环读，end 是哨兵词。",
+    solution: `def make_plural(w):
+    if w == 'child':
+        return 'children'
+    if w == 'man':
+        return 'men'
+    if w.endswith('fe'):
+        return w[:-2] + 'ves'
+    if w.endswith('f'):
+        return w[:-1] + 'ves'
+    if w.endswith('y') and w[-2] not in 'aeiou':
+        return w[:-1] + 'ies'
+    if w.endswith('s') or w.endswith('x') or w.endswith('z') or w.endswith('ch') or w.endswith('sh'):
+        return w + 'es'
+    return w + 's'
+
+while True:
+    w = input().strip()
+    if w == 'end':
+        print('输入结束')
+        break
+    print(make_plural(w))`,
+    principleSolution: `def make_plural(w):
+    if w == 'child':
+        return 'children'
+    elif w == 'man':
+        return 'men'
+    elif w.endswith('fe'):
+        return w[:-2] + 'ves'
+    elif w.endswith('f'):
+        return w[:-1] + 'ves'
+    elif w.endswith('y') and w[-2] not in 'aeiou':
+        return w[:-1] + 'ies'
+    elif w.endswith('s') or w.endswith('x') or w.endswith('z') or w.endswith('ch') or w.endswith('sh'):
+        return w + 'es'
+    else:
+        return w + 's'
+
+while True:
+    w = input().strip()
+    if w == 'end':
+        print('输入结束')
+        break
+    print(make_plural(w))`,
+    steps: [
+      "不规则 child、man 放最前面先判，直接 return，不经过后面的 endswith。",
+      "fe 必须在 f 前面判：knife 以 fe 结尾，去掉最后两个字母加 ves 得 knives；先判 f 会把 e 留下变错。",
+      "辅音 + y：w[-2] 是倒数第二个字母，不在 'aeiou' 里才改 ies。baby→babies，day 的 a 是元音，直接加 s 得 days。",
+      "s/x/z/ch/sh 结尾加 es：逐个 endswith 用 or 连起来判（真 Python 里 endswith 括号放元组也能一次判多个）。photo 以 o 结尾不在规则里，直接加 s。",
+      "主程序 while True 循环读，读到 end 输出「输入结束」并 break。提交前分支覆盖自查：box、baby、leaf、child、day、end 六个词各走一遍，每条分支至少被一个样例走到，拼写错当场暴露。",
+    ],
+    pitfalls: ["endswith 拼成 endwith，普通词全崩、特殊词照常对", "fe 和 f 判断顺序反了", "元音 + y 也改 ies（day 写成 daies）", "忘了哨兵词 end 的输出和 break", "elif 不带条件、行尾漏冒号"],
+  },
+  {
+    id: "p-judge-digit-english", kind: "program", level: 9, stage: "混排", strict: true,
+    title: "判题实战：数字转英文单词", patternId: "judge-practice",
+    prompt: "严格判题：输出逐字符比对，input() 不带提示词。输入一串数字（只含 0~9），把每一位数字转成英文单词（0→zero、1→one、2→two、3→three、4→four、5→five、6→six、7→seven、8→eight、9→nine），单词之间用一个空格分隔，输出一行。",
+    sampleInput: "305", sampleOutput: "three zero five",
+    tests: [
+      { input: "305", output: "three zero five" },
+      { input: "7", output: "seven" },
+      { input: "1204", output: "one two zero four" },
+      { input: "908", output: "nine zero eight" },
+      { input: "555", output: "five five five" },
+      { input: "60", output: "six zero" },
+    ],
+    hint: "输入按字符串读，不要转 int（首位是 0 会丢）。单词表按下标取词，' '.join 用空格拼。isdigit 拼写别错。",
+    solution: `s = input().strip()
+words = ['zero', 'one', 'two', 'three', 'four',
+         'five', 'six', 'seven', 'eight', 'nine']
+print(' '.join(words[int(c)] for c in s if c.isdigit()))`,
+    principleSolution: `s = input().strip()
+words = ['zero', 'one', 'two', 'three', 'four',
+         'five', 'six', 'seven', 'eight', 'nine']
+out = []
+for c in s:
+    if c.isdigit():
+        out.append(words[int(c)])
+print(' '.join(out))`,
+    steps: [
+      "输入按字符串读：s = input().strip()。转成 int 再读会丢掉首位的 0，逐位处理必须保留字符串。",
+      "单词表 words 下标就是数字本身：words[0] 是 'zero'，words[3] 是 'three'。",
+      "逐个字符 c：int(c) 转成数字当下标取词，c.isdigit() 过滤非数字字符。",
+      "' '.join(...) 用一个空格把单词拼成一行。输出格式照样例：空格分隔、不带末尾空格。",
+    ],
+    pitfalls: ["isdigit 拼成 indigit，整条全错", "输入转 int 后逐位拆，首位 0 丢失", "单词之间多打空格或末尾带空格，严格比对判错", "input() 带提示词"],
+  },
+  {
+    id: "p-judge-gym-score", kind: "program", level: 9, stage: "混排", strict: true,
+    title: "判题实战：体操打分（空格分隔一行）", patternId: "judge-practice",
+    prompt: "严格判题：输出逐字符比对，input() 不带提示词。体操比赛有若干位裁判打分（0~10 的浮点数）。去掉一个最高分和一个最低分（多个相同最高/最低分时只去掉一个），计算剩余分数的平均值，四舍五入保留两位小数。输入一行，分数之间用空格分隔；输出一个浮点数，保留两位小数。",
+    sampleInput: "9.0 8.5 9.5 8.0 9.2", sampleOutput: "8.90",
+    tests: [
+      { input: "9.0 8.5 9.5 8.0 9.2", output: "8.90" },
+      { input: "8.8 9.1 8.8 9.4 8.2 9.0 8.5", output: "8.84" },
+      { input: "10 9 8", output: "9.00" },
+      { input: "7.5 7.5 8.5 9.5", output: "8.00" },
+      { input: "9.9 9.8 9.7 9.6 9.5 9.4", output: "9.65" },
+    ],
+    hint: "先看输入格式：一行空格分隔，input().split() 切开再 map(float, ...)。remove(max(...)) 只删一个，f-string 的 :.2f 保留两位小数。",
+    solution: `scores = list(map(float, input().split()))
+scores.remove(max(scores))
+scores.remove(min(scores))
+print(f"{sum(scores) / len(scores):.2f}")`,
+    principleSolution: `scores = []
+for x in input().split():
+    scores.append(float(x))
+scores.remove(max(scores))
+scores.remove(min(scores))
+s = 0
+for x in scores:
+    s += x
+print(f"{s / len(scores):.2f}")`,
+    steps: [
+      "读入：一行空格分隔，input().split() 切开，map(float, ...) 转浮点，list() 装好。",
+      "remove(max(scores)) 只删一个最高分，多个相同也只删一个，正合题意；remove(min(scores)) 同理删一个最低分。",
+      "平均值 sum/len，f\"{...:.2f}\" 保留两位小数并四舍五入。8.9 要输出 8.90，末尾的 0 不能省。",
+      "样例：去掉 9.5 和 8.0，剩 9.0、8.5、9.2，平均 8.90。",
+    ],
+    pitfalls: ["输出没保留两位小数（8.9 和 8.90 严格比对判错）", "用 set 去重把相同分数全删了", "map(int, ...) 把小数截断", "先算平均再去最高最低，顺序反了"],
+  },
+  {
+    id: "p-judge-mult-space", kind: "program", level: 9, stage: "混排", strict: true,
+    title: "判题实战：倍数求和（空格分隔变式）", patternId: "judge-practice",
+    prompt: "严格判题：输出逐字符比对，input() 不带提示词。输入一行，两个整数 n 和 k 用空格分隔，输出 1~n 中能被 k 整除的数之和。注意和「两行输入」版的区别：这题两个数在同一行。",
+    sampleInput: "25 6", sampleOutput: "60",
+    tests: [
+      { input: "25 6", output: "60" },
+      { input: "30 9", output: "54" },
+      { input: "12 12", output: "12" },
+      { input: "50 11", output: "110" },
+      { input: "5 7", output: "0" },
+    ],
+    hint: "先看输入格式再写读入：同一行空格分隔就 input().split() 一次切开，别读两次 input()。",
+    solution: `n, k = map(int, input().split())
+print(sum(i for i in range(1, n + 1) if i % k == 0))`,
+    principleSolution: `parts = input().split()
+n = int(parts[0])
+k = int(parts[1])
+s = 0
+for i in range(1, n + 1):
+    if i % k == 0:
+        s += i
+print(s)`,
+    steps: [
+      "读入：一行两个数，input().split() 切成 ['25', '6']，map(int, ...) 转整数，拆包给 n、k。",
+      "求和逻辑和两行版一样：range(1, n+1) 遍历，i % k == 0 筛倍数，sum 加起来。",
+      "样例：25 以内 6 的倍数 6、12、18、24，和是 60。",
+      "输入格式变体训练：单个数一行、空格分隔一行、逗号/分号分隔、两行、哨兵词，五种读法不同，先看格式再动手。",
+    ],
+    pitfalls: ["按两行版读两次 input()，第二行根本不存在直接报错", "split 后忘了 map(int, ...) 转换", "range 漏掉 n 本身", "input() 带提示词"],
+  },
+);
+
 const EXAM_SOLUTIONS: Record<string, { solution: string; principleSolution: string }> = {
   "p-reverse-string": {
     solution: `s = input()
@@ -3937,6 +4526,17 @@ const PROBLEM_ORDER = [
   "c-file-mode", "p-file-wordcount",
   "c-recursion", "p-recursion-fact",
   "p-matrix-transpose", "c-copy-is", "p-exam-combo",
+  // level 9 判题实战
+  "p-judge-mult-sum", "p-judge-dot-semicolon", "p-judge-plural", "p-judge-digit-english",
+  "p-judge-gym-score", "p-judge-mult-space", "c-judge-set-xor", "c-judge-dict-kv",
+  "c-judge-min", "c-judge-chain", "c-judge-keyword", "c-judge-slice-step",
+  "c-judge-param", "c-judge-index-find", "c-judge-split-type", "c-judge-remove-discard",
+  "c-judge-list-slice", "c-judge-str-immutable", "c-judge-insert", "c-judge-err-isdigit",
+  "c-judge-err-endswith", "c-judge-err-colon", "c-judge-err-elif", "c-judge-err-varname",
+  "c-judge-err-prompt", "c-judge-err-print", "c-judge-err-irregular", "c-judge-err-nocall",
+  "c-judge-err-sum-str", "c-judge-spell-isdigit", "c-judge-spell-endswith", "c-judge-spell-strip",
+  "c-judge-spell-split", "c-judge-spell-discard", "c-judge-spell-remove", "c-judge-spell-find",
+  "c-judge-spell-index", "c-judge-spell-insert", "c-judge-spell-upper",
 ];
 const ORDER_INDEX = new Map(PROBLEM_ORDER.map((id, i) => [id, i]));
 
