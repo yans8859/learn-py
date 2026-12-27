@@ -34,11 +34,11 @@
 
   /* 显式指定真实黑体名优先，不写系统通用字体名：
      部分安卓机系统默认字体是手写体，通用名会吃到设备默认手写字体。 */
-  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
-  --font-serif: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
-  --font-mono: "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+  /* 网页黑体子集打包（src/fonts.css，base64 内嵌 woff2），不靠系统字体：
+     用户安卓系统手写字体会替换显式字体名，实机已证。 */
+  --font-sans: "Noto Sans SC Web", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-serif: "Noto Sans SC Web", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", Menlo, Consolas, "Roboto Mono", "Noto Sans SC Web", monospace;
 }
 
 /* ---------- 清爽（默认） ---------- */
@@ -48,7 +48,7 @@
   --surface: #ffffff;
   --surface-alt: #f1eee7;
   --text: #1a1d21;
-  --dim: #646c76;
+  --dim: #5b636d;
   --border: #e6e1d8;
   --border-strong: #d8d0c2;
   --accent: #3776ab;
@@ -70,7 +70,7 @@
   --good-bg: #e4f2e9;
   --bad: #b92f2f;
   --bad-bg: #fbeaea;
-  --radius: 20px;
+  --radius: 16px;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface-alt);
   --space-muted: var(--dim);
@@ -179,7 +179,7 @@
   --surface: #fffaf0;
   --surface-alt: #efe5d3;
   --text: #2f2b26;          /* 石墨字 */
-  --dim: #665f55;
+  --dim: #5f574c;
   --border: #ddd0ba;
   --border-strong: #c9b894;
   --accent: #c92a3a;        /* 樱桃红，只点小处 */
@@ -201,7 +201,7 @@
   --good-bg: #e6efe0;
   --bad: #b92f2f;
   --bad-bg: #f9e8e2;
-  --radius: 14px;
+  --radius: 16px;
 }
 @media (prefers-color-scheme: dark) {
   :root[data-style="paper"] {
@@ -248,6 +248,8 @@
     font-family: var(--font-sans);
   }
   body {
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
     background: var(--bg);
     color: var(--text);
     transition: background-color 0.3s ease, color 0.3s ease;
@@ -257,7 +259,7 @@
   input,
   textarea,
   select {
-    font-family: inherit;
+    font-family: var(--font-sans);
   }
   button, [role="button"] {
     transition:
@@ -338,7 +340,7 @@
 
 /* 底导航：毛玻璃 + 胶囊滑块弹簧平移 */
 .glass-nav {
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(1.4);
   backdrop-filter: blur(20px) saturate(1.4);
   border: none;
@@ -408,4 +410,33 @@
   .expandable, .nav-slider, .capsule-slider, .progress-fill, .ring-fill { transition: none; }
   button, [role="button"], body, .card, .card-sm, .progress-card, .glass-nav { transition: none; }
   button:active:not(:disabled), [role="button"]:active { transform: none; }
+}
+
+/* 底导航渐隐遮罩：内容滚到导航下不透字 */
+.nav-mask::before {
+  content: "";
+  position: absolute;
+  inset: -56px 0 0 0;
+  background: linear-gradient(to bottom, transparent, var(--bg) 72%);
+  pointer-events: none;
+}
+/* 关卡小球：当前关缓慢呼吸，通关光圈 */
+@keyframes ball-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+.ball-breathe { animation: ball-breathe 2.6s ease-in-out infinite; }
+.ball-halo { box-shadow: 0 0 0 4px var(--selected-bg); }
+.level-ball { transition: transform 0.15s ease; }
+.level-ball:active { transform: scale(0.94); }
+@keyframes num-jump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.35); color: var(--accent); }
+  100% { transform: scale(1); }
+}
+.num-jump { display: inline-block; animation: num-jump 0.45s var(--spring) both; }
+@media (prefers-reduced-motion: reduce) {
+  .ball-breathe, .num-jump { animation: none; }
+  .level-ball { transition: none; }
+  .level-ball:active { transform: none; }
 }

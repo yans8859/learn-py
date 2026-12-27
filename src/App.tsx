@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
@@ -88,6 +89,15 @@ export function App() {
     }
   }, [style]);
   const [tab, setTab] = useState<Tab>("practice");
+  const scrollByTab = useRef<Partial<Record<Tab, number>>>({});
+  const switchTab = (next: Tab) => {
+    scrollByTab.current[tab] = window.scrollY;
+    setTab(next);
+    setRoute({ type: "home" });
+    requestAnimationFrame(() =>
+      window.scrollTo({ top: scrollByTab.current[next] ?? 0 }),
+    );
+  };
   const [route, setRoute] = useState<Route>({ type: "home" });
   const [saveError, setSaveError] = useState("");
 
@@ -180,6 +190,16 @@ export function App() {
             problem={currentProblem}
             seed={route.seed}
             status={status.get(currentProblem.id)}
+            levelDone={
+              PROBLEMS.filter(
+                (x) =>
+                  x.level === currentProblem.level &&
+                  status.get(x.id)?.lastCorrect,
+              ).length
+            }
+            levelTotal={
+              PROBLEMS.filter((x) => x.level === currentProblem.level).length
+            }
             saveError={saveError}
             onBack={() => setRoute({ type: "home" })}
             onOpenPattern={(id) =>
@@ -213,7 +233,7 @@ export function App() {
           />
         ) : (
           <>
-            {tab !== "summary" && (
+            {tab === "practice" && (
             <Hero
               style={style}
               onStyle={setStyle}
@@ -224,11 +244,11 @@ export function App() {
               streak={streak}
               status={status}
               onContinue={() => nextProblem && openProblem(nextProblem.id)}
-              onWrong={() => setTab("wrong")}
+              onWrong={() => switchTab("wrong")}
             />
             )}
             {progress.isError && (
-              <p className="mt-3 rounded-[20px] bg-[var(--bad-bg)] px-4 py-3 text-sm text-[var(--bad)]">
+              <p className="mt-3 rounded-[var(--radius)] bg-[var(--bad-bg)] px-4 py-3 text-sm text-[var(--bad)]">
                 进度没加载出来，先刷新一下页面再试。
               </p>
             )}
@@ -281,7 +301,7 @@ export function App() {
 
       <nav
         aria-label="主导航"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-2 pb-safe sm:px-3"
+        className="nav-mask pointer-events-none fixed inset-x-0 bottom-0 z-10 px-2 pb-safe sm:px-3"
       >
         <div className="glass-nav pointer-events-auto relative mx-auto mb-2 grid max-w-3xl grid-cols-4 gap-0 p-1">
           <span
@@ -307,10 +327,7 @@ export function App() {
                 key={item.key}
                 type="button"
                 aria-pressed={active}
-                onClick={() => {
-                  setTab(item.key);
-                  setRoute({ type: "home" });
-                }}
+                onClick={() => switchTab(item.key)}
                 className={`relative z-[1] flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-xs leading-4 ${
                   active
                     ? "font-bold text-[var(--text)]"
@@ -499,6 +516,23 @@ function Hero(props: {
     weekday: "long",
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const continueRef = useRef<HTMLButtonElement>(null);
+  const goContinue = () => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      props.onContinue();
+      return;
+    }
+    setLeaving(true);
+    continueRef.current?.animate(
+      [
+        { transform: "scale(1)", opacity: 1 },
+        { transform: "scale(1.06)", opacity: 0.85 },
+      ],
+      { duration: 240, easing: "cubic-bezier(0.22,0.8,0.32,1)", fill: "forwards" },
+    );
+    window.setTimeout(props.onContinue, 220);
+  };
   return (
     <section className="mt-4" aria-label="刷题数据">
       <div className="flex items-center justify-between gap-3 px-1">
@@ -576,8 +610,10 @@ function Hero(props: {
       </div>
       {/* 一屏唯一实心大色块 */}
       <button
+        ref={continueRef}
         type="button"
-        onClick={props.onContinue}
+        disabled={leaving}
+        onClick={goContinue}
         className="btn-black mt-3 min-h-12 w-full px-5 py-3 text-sm font-bold"
       >
         继续刷题
@@ -615,93 +651,322 @@ function ProblemRow(props: {
 }) {
   const p = props.problem;
   return (
-    <div className="flex items-stretch gap-2" data-index={props.index ?? 0}>
-    <button
-      type="button"
-      onClick={() => props.onOpen(p.id)}
-      className="flex min-w-0 flex-1 items-center gap-3 card-sm px-3 py-3 text-left"
-    >
-      <span
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
-          p.kind === "choice"
-            ? "bg-[var(--surface-alt)] text-[var(--accent)]"
-            : "bg-[var(--text)] text-[var(--bg)]"
-        }`}
-        aria-hidden="true"
-      >
-        {p.kind === "choice" ? "选" : "</>"}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{p.title}</span>
-        <span className="block text-xs text-[var(--dim)]">
-          {p.stage} · {p.kind === "choice" ? "选择题" : "程序题"} ·{" "}
-          {patternById(p.patternId)?.title}
-        </span>
-      </span>
-      <StatusChip status={props.status} />
-    </button>
-    {props.onOpenPattern && (
+    <div className="card-sm px-3 py-3" data-index={props.index ?? 0}>
       <button
         type="button"
-        onClick={() => props.onOpenPattern?.(p.patternId)}
-        aria-label={`先看基础：${patternById(p.patternId)?.title ?? ""}`}
-        className="card-sm shrink-0 px-2 py-1 text-xs font-medium text-[var(--accent)]"
+        onClick={() => props.onOpen(p.id)}
+        className="flex w-full items-center gap-3 text-left"
       >
-        先看
-        <br />
-        基础
+        <span
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
+            p.kind === "choice"
+              ? "bg-[var(--surface-alt)] text-[var(--accent)]"
+              : "bg-[var(--text)] text-[var(--bg)]"
+          }`}
+          aria-hidden="true"
+        >
+          {p.kind === "choice" ? "选" : "</>"}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">{p.title}</span>
+          <span className="block text-xs leading-[1.6] text-[var(--dim)]">
+            {p.stage} · {p.kind === "choice" ? "选择题" : "程序题"} ·{" "}
+            {patternById(p.patternId)?.title}
+          </span>
+        </span>
+        <StatusChip status={props.status} />
       </button>
-    )}
+      {props.onOpenPattern && (
+        <button
+          type="button"
+          onClick={() => props.onOpenPattern?.(p.patternId)}
+          className="ml-10 mt-1 min-h-11 text-xs font-medium text-[var(--accent)]"
+        >
+          先看基础：{patternById(p.patternId)?.title} ›
+        </button>
+      )}
     </div>
   );
 }
 
-function LevelRow(props: {
-  level: (typeof LEVELS)[number];
-  index: number;
-  done: number;
-  total: number;
-  selected: boolean;
-  current: boolean;
-  onToggle: () => void;
+/** 关卡小球闯关地图：蜿蜒路线、外圈进度环、点球 FLIP 长成卡片、长按预览。 */
+function LevelMap(props: {
+  status: Map<string, ProblemStatus>;
+  selected: number;
+  currentLevel: number;
+  onSelect: (level: number) => void;
+  onStart: (level: number) => void;
 }) {
-  const l = props.level;
-  const pct = props.total ? Math.round((props.done / props.total) * 100) : 0;
-  const finished = props.total > 0 && props.done === props.total;
+  const [open, setOpen] = useState<number | null>(null);
+  const [preview, setPreview] = useState<number | null>(null);
+  const ballRefs = useRef(new Map<number, HTMLButtonElement>());
+  const cardRef = useRef<HTMLDivElement>(null);
+  const pressTimer = useRef<number | undefined>(undefined);
+  const longPressed = useRef(false);
+  const reduced =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const stats = LEVELS.map((l) => {
+    const all = PROBLEMS.filter((x) => x.level === l.level);
+    const done = all.filter((x) => props.status.get(x.id)?.lastCorrect).length;
+    return { level: l, all, done, finished: all.length > 0 && done === all.length };
+  });
+
+  // 进页自动滚到当前关小球
+  useEffect(() => {
+    const el = ballRefs.current.get(props.currentLevel);
+    if (!el) return;
+    const t = window.setTimeout(() => {
+      el.scrollIntoView({
+        behavior: reduced ? "auto" : "smooth",
+        block: "center",
+      });
+    }, 350);
+    return () => window.clearTimeout(t);
+    // 只在挂载时滚一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // FLIP：卡片从小球位置长出来，只动 transform/opacity
+  useLayoutEffect(() => {
+    if (open === null || reduced) return;
+    const card = cardRef.current;
+    const ball = ballRefs.current.get(open);
+    if (!card || !ball) return;
+    const b = ball.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
+    const dx = b.left + b.width / 2 - (c.left + c.width / 2);
+    const dy = b.top + b.height / 2 - (c.top + c.height / 2);
+    const scale = Math.max(0.12, b.width / c.width);
+    card.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0.4 },
+        { transform: "translate(0, 0) scale(1)", opacity: 1 },
+      ],
+      { duration: 350, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" },
+    );
+  }, [open, reduced]);
+
+  const closeCard = () => {
+    const card = cardRef.current;
+    if (!card || reduced || open === null) {
+      setOpen(null);
+      return;
+    }
+    const ball = ballRefs.current.get(open);
+    if (!ball) {
+      setOpen(null);
+      return;
+    }
+    const b = ball.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
+    const dx = b.left + b.width / 2 - (c.left + c.width / 2);
+    const dy = b.top + b.height / 2 - (c.top + c.height / 2);
+    const scale = Math.max(0.12, b.width / c.width);
+    const anim = card.animate(
+      [
+        { transform: "translate(0, 0) scale(1)", opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, opacity: 0.4 },
+      ],
+      { duration: 280, easing: "cubic-bezier(0.22, 0.8, 0.32, 1)", fill: "forwards" },
+    );
+    anim.onfinish = () => setOpen(null);
+  };
+
+  // 蜿蜒坐标：横向在 24% / 50% / 76% 之间摆动
+  const xs = [24, 50, 76, 50];
+  const pos = stats.map((_, i) => ({ x: xs[i % 4] as number, y: 56 + i * 104 }));
+  const height = 56 + (stats.length - 1) * 104 + 72;
+  const openStat = open !== null ? stats[open - 1] : undefined;
+
   return (
-    <button
-      type="button"
-      aria-pressed={props.selected}
-      onClick={props.onToggle}
-      style={{ animationDelay: `${props.index * 35}ms` }}
-      className={`level-in w-full px-3 py-3 text-left ${
-        props.selected ? "rounded-[var(--radius)] bg-[var(--selected-bg)]" : ""
-      }`}
-    >
-      <span className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]"
-        />
-        <span className="text-xs text-[var(--dim)]">第 {l.level} 关</span>
-        {props.current && !finished && (
-          <span className="text-xs font-bold text-[var(--accent)]">当前关</span>
-        )}
-        {finished && (
-          <span className="text-xs font-bold text-[var(--good)]">本关完成</span>
-        )}
-        <span className="ml-auto font-mono text-xs text-[var(--dim)]">
-          {props.done}/{props.total}
-        </span>
-      </span>
-      <span className="mt-1 block text-sm font-bold leading-snug">{l.title}</span>
-      <span className="mt-2 block h-1 overflow-hidden rounded-full bg-[var(--surface-alt)]">
-        <span
-          className="progress-fill block h-full rounded-full bg-[var(--accent)]"
-          style={{ width: `${pct}%` }}
-        />
-      </span>
-    </button>
+    <div className="relative mt-2" style={{ height }} aria-label="关卡闯关地图">
+      <svg
+        aria-hidden="true"
+        className="absolute inset-0 h-full w-full"
+        viewBox={`0 0 100 ${height}`}
+        preserveAspectRatio="none"
+      >
+        {pos.slice(0, -1).map((a, i) => {
+          const b = pos[i + 1] as { x: number; y: number };
+          const lit = stats[i]?.finished;
+          return (
+            <path
+              key={i}
+              d={`M ${a.x} ${a.y} C ${a.x} ${a.y + 52}, ${b.x} ${b.y - 52}, ${b.x} ${b.y}`}
+              fill="none"
+              stroke={lit ? "var(--accent)" : "var(--border-strong)"}
+              strokeWidth={lit ? 1.6 : 1.2}
+              strokeDasharray={lit ? undefined : "3 3"}
+              vectorEffect="non-scaling-stroke"
+              strokeLinecap="round"
+            />
+          );
+        })}
+      </svg>
+      {stats.map(({ level: l, all, done, finished }, i) => {
+        const p = pos[i] as { x: number; y: number };
+        const isCurrent = l.level === props.currentLevel && !finished;
+        const size = isCurrent ? 68 : 56;
+        const pct = all.length ? done / all.length : 0;
+        const r = 30;
+        const circ = 2 * Math.PI * r;
+        const nextUnlocked = finished && l.level < 9;
+        return (
+          <div
+            key={l.level}
+            className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center"
+            style={{ left: `${p.x}%`, top: p.y, width: 132 }}
+          >
+            <button
+              ref={(el) => {
+                if (el) ballRefs.current.set(l.level, el);
+                else ballRefs.current.delete(l.level);
+              }}
+              type="button"
+              aria-label={`第 ${l.level} 关 ${l.title}，已做对 ${done}/${all.length}${isCurrent ? "，当前关" : ""}${finished ? "，本关完成" : ""}`}
+              aria-pressed={props.selected === l.level}
+              onPointerDown={() => {
+                longPressed.current = false;
+                window.clearTimeout(pressTimer.current);
+                pressTimer.current = window.setTimeout(() => {
+                  longPressed.current = true;
+                  setPreview(l.level);
+                }, 500);
+              }}
+              onPointerUp={() => window.clearTimeout(pressTimer.current)}
+              onPointerLeave={() => window.clearTimeout(pressTimer.current)}
+              onClick={() => {
+                if (longPressed.current) return;
+                setPreview(null);
+                setOpen(l.level);
+              }}
+              className={`level-ball relative shrink-0 rounded-full ${isCurrent ? "ball-breathe" : ""} ${finished ? "ball-halo" : ""}`}
+              style={{ width: size, height: size }}
+            >
+              <svg viewBox="0 0 68 68" className="h-full w-full -rotate-90" aria-hidden="true">
+                <circle cx="34" cy="34" r={r} fill="var(--surface)" stroke="var(--surface-alt)" strokeWidth="5" />
+                {done > 0 && (
+                  <circle
+                    cx="34" cy="34" r={r} fill="none"
+                    stroke="var(--accent)" strokeWidth="5" strokeLinecap="round"
+                    strokeDasharray={circ}
+                    strokeDashoffset={circ * (1 - pct)}
+                    className="ring-fill"
+                  />
+                )}
+              </svg>
+              <span
+                aria-hidden="true"
+                className={`absolute inset-0 flex items-center justify-center text-base font-bold ${
+                  finished
+                    ? "text-[var(--accent)]"
+                    : isCurrent
+                      ? "text-[var(--accent)]"
+                      : "text-[var(--dim)]"
+                }`}
+              >
+                {finished ? "✓" : l.level}
+              </span>
+            </button>
+            <p className="mt-1 text-center text-xs font-medium leading-[1.6]">
+              {l.title}
+            </p>
+            <p className="text-center font-mono text-xs leading-[1.6] text-[var(--dim)]">
+              {done}/{all.length}
+              {isCurrent ? " · 当前关" : ""}
+              {nextUnlocked ? " · 下一关已解锁" : ""}
+            </p>
+            {preview === l.level && (
+              <div
+                role="status"
+                className="feedback-in absolute left-1/2 top-full z-20 mt-1 w-56 -translate-x-1/2 rounded-[var(--radius)] bg-[var(--surface)] p-3 text-left shadow-lg ring-1 ring-[var(--border)]"
+              >
+                <p className="text-xs font-bold">
+                  第 {l.level} 关 · 还剩 {all.length - done} 题
+                </p>
+                <p className="mt-1 text-xs leading-[1.6] text-[var(--dim)]">{l.desc}</p>
+                <button
+                  type="button"
+                  onClick={() => setPreview(null)}
+                  className="mt-1 min-h-11 text-xs font-medium text-[var(--accent)]"
+                >
+                  知道了
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {openStat && (
+        <div
+          className="fixed inset-0 z-30 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`第 ${openStat.level.level} 关 ${openStat.level.title}`}
+          onClick={closeCard}
+        >
+          <span aria-hidden="true" className="absolute inset-0 bg-black/35" />
+          <div
+            ref={cardRef}
+            className={`card relative w-full max-w-sm p-4 ${reduced ? "feedback-in" : ""}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-xs leading-[1.6] text-[var(--dim)]">
+              第 {openStat.level.level} 关
+              {openStat.finished ? " · 本关完成" : ""}
+            </p>
+            <h3 className="mt-1 text-lg font-bold">{openStat.level.title}</h3>
+            <p className="mt-2 text-sm leading-[1.6] text-[var(--dim)]">
+              {openStat.level.desc}
+            </p>
+            <p className="mt-2 text-xs leading-[1.6] text-[var(--dim)]">
+              知识点：
+              {PATTERNS.filter((x) => x.level === openStat.level.level)
+                .map((x) => x.title)
+                .join("、")}
+            </p>
+            <p className="mt-3 text-sm font-bold">
+              已做对 {openStat.done}/{openStat.all.length}
+              <span className="ml-2 text-xs font-medium text-[var(--dim)]">
+                还剩 {openStat.all.length - openStat.done} 题
+              </span>
+            </p>
+            {openStat.done > 0 && (
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-alt)]">
+                <div
+                  className="progress-fill h-full rounded-full bg-[var(--accent)]"
+                  style={{
+                    width: `${Math.round((openStat.done / openStat.all.length) * 100)}%`,
+                  }}
+                />
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(null);
+                props.onStart(openStat.level.level);
+              }}
+              className="btn-black mt-4 min-h-12 w-full px-5 py-3 text-sm font-bold"
+            >
+              开始刷题
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                props.onSelect(openStat.level.level);
+                setOpen(null);
+              }}
+              className="mt-1 min-h-11 w-full text-xs font-medium text-[var(--accent)]"
+            >
+              只看本关题单
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -724,29 +989,23 @@ function PracticeList(props: {
     })?.level ?? 9;
   return (
     <section className="mt-6">
-      <h2 className="font-sans tracking-tight text-lg font-bold">题单</h2>
-      {/* 关卡单列列表：圆点统一强调色，当前关文字标注 */}
-      <div className="mt-2 divide-y divide-[var(--border)]">
-        {LEVELS.map((l, li) => {
-          const all = PROBLEMS.filter((x) => x.level === l.level);
-          const done = all.filter(
-            (x) => props.status.get(x.id)?.lastCorrect,
-          ).length;
-          const selected = level === l.level;
-          return (
-            <LevelRow
-              key={l.level}
-              level={l}
-              index={li}
-              done={done}
-              total={all.length}
-              selected={selected}
-              current={l.level === currentLevel}
-              onToggle={() => setLevel(selected ? 0 : l.level)}
-            />
-          );
-        })}
-      </div>
+      <h2 className="font-sans tracking-tight text-lg font-bold">闯关地图</h2>
+      <p className="mt-1 text-xs leading-[1.6] text-[var(--dim)]">
+        点小球看本关，长按预览知识点。
+      </p>
+      <LevelMap
+        status={props.status}
+        selected={level}
+        currentLevel={currentLevel}
+        onSelect={(lv) => setLevel(lv)}
+        onStart={(lv) => {
+          const first =
+            PROBLEMS.find(
+              (x) => x.level === lv && !props.status.get(x.id)?.lastCorrect,
+            ) ?? PROBLEMS.find((x) => x.level === lv);
+          if (first) props.onOpen(first.id);
+        }}
+      />
       <div className="mt-4">
         <SlidingChips
           ariaLabel="按关卡筛选"
@@ -795,6 +1054,7 @@ function PracticeList(props: {
               const all = PROBLEMS.filter((p) => p.level === l.level);
               const allDone = all.filter((p) => props.status.get(p.id)?.lastCorrect).length;
               const pct = all.length ? Math.round((allDone / all.length) * 100) : 0;
+              if (allDone === 0) return null;
               return (
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-alt)]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`第${l.level}关进度`}>
                   <div className="progress-fill h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%` }} />
@@ -1361,7 +1621,7 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
                 <p className="px-1 py-1 text-xs font-bold text-[var(--dim)]">
                   {c.name}（{c.to - c.from} 节）
                 </p>
-                <div className="mt-1 grid grid-cols-2 gap-2">
+                <div className="mt-1 divide-y divide-[var(--border)]">
                   {SUMMARY_SECTIONS.slice(c.from, c.to).map((sec, i) => {
                     const index = c.from + i;
                     return (
@@ -1369,9 +1629,9 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
                         key={sec.title}
                         type="button"
                         onClick={() => jumpTo(index)}
-                        className="card-sm flex min-h-11 items-center gap-2 px-3 py-2 text-left text-xs"
+                        className="flex min-h-11 w-full items-center gap-3 px-1 py-2 text-left text-xs"
                       >
-                        <span className="w-6 shrink-0 font-mono text-xs text-[var(--dim)]">
+                        <span className="w-8 shrink-0 text-left font-mono text-xs text-[var(--dim)]">
                           {index + 1}
                         </span>
                         <span className="min-w-0 flex-1">{sec.title}</span>
@@ -1410,12 +1670,11 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
           </h2>
           <ul className="mt-3 grid gap-2">
             {section.points.map((point, i) => (
-              <li key={i} className="flex gap-2 text-sm">
-                <span
-                  aria-hidden="true"
-                  className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
-                />
-                <span>
+              <li key={i} className="flex gap-3 text-sm leading-[1.6]">
+                <span className="w-8 shrink-0 text-left font-mono text-xs leading-[1.6] text-[var(--dim)]">
+                  {i + 1}
+                </span>
+                <span className="min-w-0 flex-1">
                   <SummaryText text={point} />
                 </span>
               </li>
@@ -1492,7 +1751,7 @@ function highlightLine(line: string, keyPrefix: string): ReactNode[] {
 function CodeBlock(props: { code: string; lineNumbers?: boolean }) {
   const lines = props.code.split("\n");
   return (
-    <div className="overflow-x-auto rounded-[20px] bg-[var(--code-bg)] px-4 py-3">
+    <div className="overflow-x-auto rounded-[var(--radius)] bg-[var(--code-bg)] px-4 py-3">
       <pre className="font-mono text-sm leading-6 text-[var(--code-text)]">
         {lines.map((line, i) => (
           <div key={i} className="flex">
@@ -1553,7 +1812,7 @@ function PatternView(props: {
           </p>
           <CodeBlock code={pattern.examCode} />
           {pattern.compressNote && (
-            <p className="mt-2 rounded-[20px] bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
+            <p className="mt-2 rounded-[var(--radius)] bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
               <span className="font-bold">压缩在哪一步：</span>
               {pattern.compressNote.replace(/^压缩在[^：]*：/, "")}
             </p>
@@ -1574,7 +1833,7 @@ function PatternView(props: {
           </li>
         ))}
       </ol>
-      <div className="mt-4 rounded-[20px] bg-[var(--bad-bg)] px-4 py-3">
+      <div className="mt-4 rounded-[var(--radius)] bg-[var(--bad-bg)] px-4 py-3">
         <p className="text-sm font-bold text-[var(--bad)]">常见坑</p>
         <p className="mt-1 text-sm leading-6">{pattern.pitfall}</p>
       </div>
@@ -1702,7 +1961,7 @@ function WrongBook(props: {
                   </button>
                 </div>
                 <Expandable open={openExplainId === p.id}>
-                  <div className="mt-3 rounded-[20px] bg-[var(--surface-alt)] px-4 py-3">
+                  <div className="mt-3 rounded-[var(--radius)] bg-[var(--surface-alt)] px-4 py-3">
                     {p.kind === "choice" ? (
                       <>
                         <p className="text-sm font-bold text-[var(--good)]">
@@ -1798,27 +2057,18 @@ function BasicsCard(props: {
   const [showSteps, setShowSteps] = useState(false);
   const pattern = props.pattern;
   return (
-    <section
-      aria-label={`刷前先看：${pattern.title}`}
-      className="card mt-4 p-4 ring-2 ring-[var(--accent)]/60"
-    >
-      <div className="flex items-center gap-2">
-        <span className="shrink-0 rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-bold text-[var(--on-accent)]">
-          刷前先看
-        </span>
-        <h2 className="min-w-0 flex-1 text-base font-bold">{pattern.title}</h2>
-        <button
-          type="button"
-          aria-expanded={expanded}
-          onClick={() => setExpanded(!expanded)}
-          className="min-h-11 shrink-0 rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-medium text-[var(--accent)]"
-        >
-          {expanded ? "收起，开始做题" : "展开看基础"}
-        </button>
-      </div>
-      <p className="mt-2 text-sm leading-6">{pattern.oneLiner}</p>
+    <section aria-label={`先看基础：${pattern.title}`} className="mt-2">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+        className="min-h-11 text-xs font-medium text-[var(--accent)]"
+      >
+        先看基础：{pattern.title} {expanded ? "收起" : "›"}
+      </button>
       <Expandable open={expanded}>
-        <>
+        <div className="card p-4">
+      <p className="text-sm leading-[1.6]">{pattern.oneLiner}</p>
           <div className="mt-3">
             <CodeBlock code={pattern.code} />
           </div>
@@ -1835,7 +2085,7 @@ function BasicsCard(props: {
               {pattern.steps.map((step, i) => (
                 <li
                   key={i}
-                  className="flex gap-3 rounded-[20px] bg-[var(--surface-alt)] px-3 py-2"
+                  className="flex gap-3 rounded-[var(--radius)] bg-[var(--surface-alt)] px-3 py-2"
                 >
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-mono text-xs font-bold text-[var(--on-accent)]">
                     {i + 1}
@@ -1845,7 +2095,7 @@ function BasicsCard(props: {
               ))}
             </ol>
           </Expandable>
-          <div className="mt-3 rounded-[20px] bg-[var(--bad-bg)] px-3 py-2">
+          <div className="mt-3 rounded-[var(--radius)] bg-[var(--bad-bg)] px-3 py-2">
             <p className="text-sm leading-6">
               <span className="font-bold text-[var(--bad)]">常见坑：</span>
               {pattern.pitfall}
@@ -1858,9 +2108,44 @@ function BasicsCard(props: {
           >
             打开完整基础讲解，看完能直接回来做这道题 ›
           </button>
-        </>
+        </div>
       </Expandable>
     </section>
+  );
+}
+
+/** 答对光点：从屏幕中下部飞进本关进度环。 */
+function FlyDot(props: { targetRef: RefObject<HTMLSpanElement | null> }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const dot = ref.current;
+    const target = props.targetRef.current;
+    if (!dot || !target) return;
+    const t = target.getBoundingClientRect();
+    const startX = window.innerWidth / 2;
+    const startY = window.innerHeight * 0.72;
+    const endX = t.left + 16;
+    const endY = t.top + 16;
+    dot.animate(
+      [
+        { transform: `translate(${startX}px, ${startY}px) scale(1)`, opacity: 1 },
+        {
+          transform: `translate(${(startX + endX) / 2}px, ${Math.min(startY, endY) - 80}px) scale(1.3)`,
+          opacity: 1,
+          offset: 0.55,
+        },
+        { transform: `translate(${endX}px, ${endY}px) scale(0.4)`, opacity: 0.2 },
+      ],
+      { duration: 620, easing: "cubic-bezier(0.22, 0.8, 0.32, 1)", fill: "forwards" },
+    );
+  }, [props.targetRef]);
+  return (
+    <span
+      ref={ref}
+      aria-hidden="true"
+      className="pointer-events-none fixed left-0 top-0 z-40 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--accent)]"
+      style={{ boxShadow: "0 0 12px var(--accent)" }}
+    />
   );
 }
 
@@ -1868,6 +2153,8 @@ function ProblemView(props: {
   problem: Problem;
   seed: number;
   status?: ProblemStatus;
+  levelDone: number;
+  levelTotal: number;
   saveError: string;
   onBack: () => void;
   onOpenPattern: (id: string) => void;
@@ -1879,15 +2166,66 @@ function ProblemView(props: {
   const idx = PROBLEMS.findIndex((x) => x.id === p.id);
   const next = idx < PROBLEMS.length - 1 ? PROBLEMS[idx + 1] : undefined;
   const pattern = patternById(p.patternId);
+  const ringRef = useRef<HTMLSpanElement>(null);
+  const [fly, setFly] = useState(0);
+  const [jump, setJump] = useState(0);
+  const handleRecord = (
+    correct: boolean,
+    answer: string,
+    viewedSolution: boolean,
+  ) => {
+    props.onRecord(correct, answer, viewedSolution);
+    if (!correct) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setJump((n) => n + 1);
+      return;
+    }
+    setFly((n) => n + 1);
+    window.setTimeout(() => setJump((n) => n + 1), 620);
+  };
+  const ringR = 13;
+  const ringCirc = 2 * Math.PI * ringR;
+  const ringPct = props.levelTotal
+    ? Math.min(1, (props.levelDone + (jump > 0 ? 0 : 0)) / props.levelTotal)
+    : 0;
   return (
     <section className="pt-4">
-      <button
-        type="button"
-        onClick={props.onBack}
-        className="min-h-11 text-sm font-medium text-[var(--accent)]"
-      >
-        ← 返回题单
-      </button>
+      {fly > 0 && (
+        <FlyDot key={fly} targetRef={ringRef} />
+      )}
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={props.onBack}
+          className="min-h-11 text-sm font-medium text-[var(--accent)]"
+        >
+          ← 返回题单
+        </button>
+        <span
+          ref={ringRef}
+          className="flex items-center gap-2"
+          aria-label={`本关进度 ${props.levelDone}/${props.levelTotal}`}
+        >
+          <svg viewBox="0 0 32 32" className="h-8 w-8 -rotate-90" aria-hidden="true">
+            <circle cx="16" cy="16" r={ringR} fill="none" stroke="var(--surface-alt)" strokeWidth="4" />
+            {props.levelDone > 0 && (
+              <circle
+                cx="16" cy="16" r={ringR} fill="none" stroke="var(--accent)"
+                strokeWidth="4" strokeLinecap="round"
+                strokeDasharray={ringCirc}
+                strokeDashoffset={ringCirc * (1 - ringPct)}
+                className="ring-fill"
+              />
+            )}
+          </svg>
+          <span
+            key={jump}
+            className={`font-mono text-xs text-[var(--dim)] ${jump > 0 ? "num-jump" : ""}`}
+          >
+            {props.levelDone}/{props.levelTotal}
+          </span>
+        </span>
+      </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-xs text-[var(--dim)]">
           第 {p.level} 关 · {p.stage} · {p.kind === "choice" ? "选择题" : "程序题"}
@@ -1903,7 +2241,7 @@ function ProblemView(props: {
       {pattern && (
         <BasicsCard
           pattern={pattern}
-          defaultExpanded={!props.status}
+          defaultExpanded={false}
           onOpenPattern={() => props.onOpenPattern(pattern.id)}
         />
       )}
@@ -1911,14 +2249,14 @@ function ProblemView(props: {
         <ChoiceView
           problem={p}
           seed={props.seed}
-          onRecord={props.onRecord}
+          onRecord={handleRecord}
           onRedoVariant={props.onRedoVariant}
         />
       ) : (
         <ProgramView
           problem={p}
           seed={props.seed}
-          onRecord={props.onRecord}
+          onRecord={handleRecord}
           onRedoVariant={props.onRedoVariant}
         />
       )}
@@ -1999,7 +2337,7 @@ function ChoiceView(props: {
           if (submitted && isAnswer)
             cls = "is-selected bg-[var(--good-bg)] ring-2 ring-[var(--good)]";
           else if (submitted && isSelected && !isAnswer)
-            cls = "bg-[var(--bad-bg)] ring-2 ring-[var(--bad)]";
+            cls = "shake bg-[var(--bad-bg)] ring-2 ring-[var(--bad)]";
           else if (isSelected) cls = "is-selected selected-pill";
           return (
             <button
@@ -2039,7 +2377,7 @@ function ChoiceView(props: {
         </button>
       ) : (
         <div
-          className={`feedback-in relative mt-4 overflow-hidden rounded-[20px] px-4 py-3 ${
+          className={`feedback-in relative mt-4 overflow-hidden rounded-[var(--radius)] px-4 py-3 ${
             correct ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -2052,7 +2390,9 @@ function ChoiceView(props: {
           >
             {correct ? "答对了" : "答错了，已收进错题本"}
           </p>
-          <p className="mt-1 text-sm leading-6">{p.explanation}</p>
+          <Expandable open={submitted}>
+            <p className="mt-1 text-sm leading-[1.6]">{p.explanation}</p>
+          </Expandable>
           <div className="mt-3 flex gap-2">
             <button
               type="button"
@@ -2225,7 +2565,7 @@ function ProgramView(props: {
 
       {sampleResult && (
         <div
-          className={`feedback-in relative mt-3 overflow-hidden rounded-[20px] px-4 py-3 ${
+          className={`feedback-in relative mt-3 overflow-hidden rounded-[var(--radius)] px-4 py-3 ${
             sampleResult.ok ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -2253,7 +2593,7 @@ function ProgramView(props: {
 
       {judged && results && (
         <div
-          className={`feedback-in relative mt-3 overflow-hidden rounded-[20px] px-4 py-3 ${
+          className={`feedback-in relative mt-3 overflow-hidden rounded-[var(--radius)] px-4 py-3 ${
             allPass ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -2394,7 +2734,7 @@ function ProgramView(props: {
         </button>
       </div>
       <Expandable open={showHint}>
-        <p className="mt-2 rounded-[20px] bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
+        <p className="mt-2 rounded-[var(--radius)] bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
           {p.hint}
         </p>
       </Expandable>
@@ -2476,7 +2816,7 @@ function CodeEditor(props: { code: string; onChange: (code: string) => void }) {
 
   return (
     <div className="mt-4">
-      <div className="flex overflow-hidden rounded-[20px] bg-[var(--code-bg)]">
+      <div className="flex overflow-hidden rounded-[var(--radius)] bg-[var(--code-bg)]">
         <div
           ref={gutterRef}
           aria-hidden="true"
