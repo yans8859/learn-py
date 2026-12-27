@@ -13,27 +13,30 @@
  * - paper 纸墨：暖纸底、石墨字、樱桃红只点小处、大按钮石墨色。
  * 深色各有配色，正文/次要文字/按钮文字对比度均 ≥4.5。
  * 工艺底线：不嵌套卡、触摸目标 ≥44px、Lucide 线宽统一、无 emoji 图标、无蓝紫渐变。
- * 微动效统一 240ms；只有首页关卡格错峰淡入。
+ * 减法排版：系统黑体、字号 24/16/13 三档、选中淡底、一屏一个实心大色块。
+ * 丝滑：滑块 240ms 弹簧、切页淡入上移 8px .25s、按下 scale(.97) .15s、主题色 .3s 渐变。
  */
 @theme {
-  --text-xs: 12.5px;
+  --text-xs: 13px;
   --text-xs--line-height: 18px;
-  --text-sm: 15px;
-  --text-sm--line-height: 22px;
-  --text-base: 15px;
-  --text-base--line-height: 22px;
-  --text-lg: 20px;
-  --text-lg--line-height: 28px;
-  --text-xl: 20px;
-  --text-xl--line-height: 28px;
-  --text-2xl: 20px;
-  --text-2xl--line-height: 28px;
-  --text-3xl: 28px;
-  --text-3xl--line-height: 36px;
+  --text-sm: 16px;
+  --text-sm--line-height: 24px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 24px;
+  --text-lg--line-height: 32px;
+  --text-xl: 24px;
+  --text-xl--line-height: 32px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 24px;
+  --text-3xl--line-height: 32px;
 
-  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui,
-    sans-serif;
-  --font-serif: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
+    "Source Han Sans SC", system-ui, sans-serif;
+  --font-serif: -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas,
     "Liberation Mono", monospace;
 }
@@ -56,6 +59,7 @@
   --selected: #3776ab;      /* 选中 */
   --on-selected: #ffffff;
   --selected-lip: #2a5d86;
+  --selected-bg: #e2edf6;  /* 选中淡底 */
   --reward: #1a1d21;
   --lip: #d8d0c2;
   --yellow: #3776ab;
@@ -94,6 +98,7 @@
     --selected: #6aa9d6;
     --on-selected: #0b1620;
     --selected-lip: #4a86b4;
+  --selected-bg: #24333f;  /* 选中淡底 */
     --reward: #eceff1;
     --lip: #333a40;
     --yellow: #6aa9d6;
@@ -124,6 +129,7 @@
   --selected: #1668dc;
   --on-selected: #ffffff;
   --selected-lip: #0f4fa8;
+  --selected-bg: #dceeff;  /* 选中淡底 */
   --reward: #9a6200;        /* 黄 = 奖励数字（深琥珀保证对比度） */
   --lip: #93a9bd;
   --yellow: #1668dc;
@@ -153,6 +159,7 @@
     --selected: #7db8ff;
     --on-selected: #07182b;
     --selected-lip: #4a86c4;
+  --selected-bg: #22384f;  /* 选中淡底 */
     --reward: #ffd34d;
     --lip: #47657f;
     --yellow: #7db8ff;
@@ -183,6 +190,7 @@
   --selected: #33302b;
   --on-selected: #fff8ec;
   --selected-lip: #1f1d1a;
+  --selected-bg: #f0e2cb;  /* 选中淡底 */
   --reward: #2f2b26;
   --lip: #c9b894;
   --yellow: #33302b;
@@ -212,6 +220,7 @@
     --selected: #f2eadc;
     --on-selected: #2b2621;
     --selected-lip: #c9bda9;
+  --selected-bg: #453729;  /* 选中淡底 */
     --reward: #f2eadc;
     --lip: #5f5245;
     --yellow: #f2eadc;
@@ -238,28 +247,35 @@
     font-family: var(--font-sans);
     background: var(--bg);
     color: var(--text);
-    transition: background-color var(--motion) ease, color var(--motion) ease;
+    transition: background-color 0.3s ease, color 0.3s ease;
   }
   button, [role="button"] {
     transition:
-      transform var(--motion) var(--ease),
-      box-shadow var(--motion) var(--ease),
-      background-color var(--motion) ease,
-      color var(--motion) ease,
-      border-color var(--motion) ease;
+      transform 0.15s ease,
+      box-shadow 0.15s ease,
+      background-color 0.3s ease,
+      color 0.3s ease,
+      border-color 0.3s ease;
   }
   button:active:not(:disabled), [role="button"]:active {
-    transform: scale(0.98);
+    transform: scale(0.97);
   }
 }
 
 .app-shell { background: var(--bg); }
 
-/* 卡片：发丝边框，无重阴影 */
+/* 卡片：无描边，只靠底色深浅区分 */
 .card, .card-sm {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: none;
   border-radius: var(--radius);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+.progress-card {
+  background: var(--surface);
+  border: none;
+  border-radius: var(--radius);
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 /* 信息面板：不装盒，只用分隔线（避免嵌套卡） */
@@ -278,19 +294,16 @@
 }
 .btn-black:disabled { opacity: 0.4; }
 
-/* 选中态（chips / 判题双档 / 风格 / 底导航滑块共用令牌） */
+/* 选中态：淡底色滑块（chips / 判题双档 / 风格 / 底导航共用） */
 .selected-pill {
-  background: var(--selected);
-  color: var(--on-selected);
+  background: var(--selected-bg);
+  color: var(--text);
 }
 .reward-num { color: var(--reward); }
 
-/* ---------- 积木：能按的才有描边+下唇，信息不装盒 ---------- */
-:root[data-style="block"] button.card,
-:root[data-style="block"] button.card-sm,
+/* ---------- 积木：厚度下唇只留主按钮与选项 ---------- */
 :root[data-style="block"] .btn-black,
-:root[data-style="block"] .option-btn,
-:root[data-style="block"] .chip-btn {
+:root[data-style="block"] .option-btn {
   border: 2px solid var(--border-strong);
   box-shadow: 0 4px 0 var(--lip);
 }
@@ -298,33 +311,14 @@
   border-color: var(--primary-lip);
   box-shadow: 0 4px 0 var(--primary-lip);
 }
-:root[data-style="block"] .option-btn.is-selected,
-:root[data-style="block"] .chip-btn.is-selected {
+:root[data-style="block"] .option-btn.is-selected {
   border-color: var(--selected-lip);
   box-shadow: 0 4px 0 var(--selected-lip);
 }
-:root[data-style="block"] button.card:active:not(:disabled),
-:root[data-style="block"] button.card-sm:active:not(:disabled),
 :root[data-style="block"] .btn-black:active:not(:disabled),
-:root[data-style="block"] .option-btn:active:not(:disabled),
-:root[data-style="block"] .chip-btn:active:not(:disabled) {
+:root[data-style="block"] .option-btn:active:not(:disabled) {
   transform: translateY(4px);
   box-shadow: 0 0 0 transparent;
-}
-/* 信息区去盒：非按钮的 card 只留分隔，不描边不下唇 */
-:root[data-style="block"] div.card,
-:root[data-style="block"] div.card-sm,
-:root[data-style="block"] li.card-sm,
-:root[data-style="block"] section.card {
-  background: transparent;
-  border: none;
-  border-top: 2px solid var(--border);
-  border-radius: 0;
-  box-shadow: none;
-}
-:root[data-style="block"] .glass-nav {
-  border: 2px solid var(--border-strong);
-  box-shadow: 0 4px 0 var(--lip);
 }
 
 /* 纸墨：长读优先，行高放宽一点，红只点小处（进度/圆点/链接） */
@@ -334,11 +328,12 @@
 
 /* 底导航：毛玻璃 + 胶囊滑块弹簧平移 */
 .glass-nav {
-  background: color-mix(in srgb, var(--surface) 82%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border: none;
   border-radius: 999px;
+  transition: background-color 0.3s ease;
 }
 .nav-slider, .capsule-slider {
   transition:
@@ -349,31 +344,12 @@
   will-change: transform;
 }
 
-/*
- * 清爽版唯一渐变：继续刷题按钮 Border Beam 光边。
- * 积木/纸墨不用渐变（下唇/石墨实心即可）。
- */
-@property --beam-angle { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
-.border-beam { position: relative; isolation: isolate; }
-:root:not([data-style="block"]):not([data-style="paper"]) .border-beam::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: inherit;
-  padding: 1.5px;
-  pointer-events: none;
-  background: conic-gradient(from var(--beam-angle), transparent 0deg, rgba(255,255,255,0.95) 40deg, transparent 90deg, transparent 360deg);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: exclude;
-  animation: beam-spin 3.2s linear infinite;
-}
-@keyframes beam-spin { to { --beam-angle: 360deg; } }
 
-/* ---- 微动效（统一 240ms） ---- */
-/* 只有首页关卡格错峰淡入 */
+/* ---- 丝滑 ---- */
+/* 切页淡入上移 8px，.25s */
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.page-in { animation: page-in 0.25s ease-out both; }
+/* 首页关卡行错峰淡入 */
 @keyframes level-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .level-in { animation: level-in var(--motion) var(--ease) backwards; }
 @keyframes feedback-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -417,9 +393,9 @@
 .tok-builtin { color:#82aaff; } .tok-num { color:#f78c6c; }
 
 @media (prefers-reduced-motion: reduce) {
-  .level-in,.feedback-in,.shake,.pop,.section-flash,.confetti-piece,
-  .border-beam::before { animation: none !important; }
+  .page-in,.level-in,.feedback-in,.shake,.pop,.section-flash,.confetti-piece,
+  
   .expandable, .nav-slider, .capsule-slider, .progress-fill, .ring-fill { transition: none; }
-  button, [role="button"], body { transition: none; }
+  button, [role="button"], body, .card, .card-sm, .progress-card, .glass-nav { transition: none; }
   button:active:not(:disabled), [role="button"]:active { transform: none; }
 }
