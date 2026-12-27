@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Bottom safe-area padding for the fixed tab bar on notched phones. */
+/* Bottom safe-area padding for the floating tab bar on notched phones. */
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
@@ -30,46 +30,51 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #f4f4f5;
+  /* 第一张参考图：浅色柔和彩晕底 + 白色大圆角卡 + 黑胶囊 */
+  --bg: #edf2f0;
   --surface: #ffffff;
-  --surface-alt: #f0f0f2;
-  --text: #18181b;
-  --dim: #6b7280;
-  --border: #e4e4e7;
-  --accent: #2563eb;
+  --surface-alt: #eef3f1;
+  --text: #17201c;
+  --dim: #64736c;
+  --border: #dde7e2;
+  --accent: #0e7a5f;
   --on-accent: #ffffff;
-  --yellow: #2563eb;
+  /* 主按钮/筛选选中：黑胶囊（变量名沿用旧 --yellow，避免大面积改名） */
+  --yellow: #14181a;
   --on-yellow: #ffffff;
-  --code-bg: #18181b;
-  --code-text: #e4e4e7;
-  --good: #1e9e6a;
-  --good-bg: #e5f6ee;
+  --code-bg: #151a18;
+  --code-text: #e7efea;
+  --good: #12805c;
+  --good-bg: #e2f4ea;
   --bad: #d64545;
   --bad-bg: #fdecec;
-  --radius: 14px;
+  --radius: 24px;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface-alt);
   --space-muted: var(--dim);
   --space-border: var(--border);
   --space-accent: var(--accent);
+  /* 全站展开/收起统一弹簧参数：展开与收起同一套 */
+  --spring: cubic-bezier(0.22, 1.36, 0.36, 1);
+  --spring-dur: 0.45s;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111113;
-    --surface: #1c1c1f;
-    --surface-alt: #26262a;
-    --text: #f4f4f5;
-    --dim: #a1a1aa;
-    --border: #2e2e33;
-    --accent: #60a5fa;
-    --on-accent: #0b1220;
-    --yellow: #3b82f6;
-    --on-yellow: #ffffff;
-    --code-bg: #0c0c0e;
-    --code-text: #e4e4e7;
+    --bg: #101613;
+    --surface: #1b221f;
+    --surface-alt: #242e2a;
+    --text: #eef4f1;
+    --dim: #9db0a7;
+    --border: #2c3833;
+    --accent: #3ecf9e;
+    --on-accent: #0a1f17;
+    --yellow: #eef4f1;
+    --on-yellow: #14181a;
+    --code-bg: #0b0f0d;
+    --code-text: #e7efea;
     --good: #3ecf8e;
-    --good-bg: #10301f;
+    --good-bg: #123325;
     --bad: #ff7a7a;
     --bad-bg: #3a1a1a;
   }
@@ -88,6 +93,83 @@
   }
 }
 
+/* 浅色柔和彩晕底（深色模式压暗同色系） */
+.app-shell {
+  background:
+    radial-gradient(560px 380px at 88% -60px, rgba(190, 242, 100, 0.35), transparent 65%),
+    radial-gradient(520px 420px at -120px 12%, rgba(253, 186, 116, 0.32), transparent 65%),
+    radial-gradient(640px 460px at 110% 46%, rgba(147, 197, 253, 0.28), transparent 65%),
+    radial-gradient(520px 420px at -80px 82%, rgba(249, 168, 212, 0.22), transparent 65%),
+    var(--bg);
+  background-attachment: fixed;
+}
+@media (prefers-color-scheme: dark) {
+  .app-shell {
+    background:
+      radial-gradient(560px 380px at 88% -60px, rgba(101, 163, 13, 0.20), transparent 65%),
+      radial-gradient(520px 420px at -120px 12%, rgba(194, 120, 50, 0.16), transparent 65%),
+      radial-gradient(640px 460px at 110% 46%, rgba(37, 99, 235, 0.16), transparent 65%),
+      radial-gradient(520px 420px at -80px 82%, rgba(190, 80, 140, 0.12), transparent 65%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+}
+
+/* 白色大圆角卡 */
+.card {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 28px;
+  box-shadow: 0 10px 30px rgba(23, 43, 35, 0.07), 0 2px 8px rgba(23, 43, 35, 0.04);
+}
+.card-sm {
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  border-radius: 22px;
+  box-shadow: 0 6px 20px rgba(23, 43, 35, 0.06), 0 1px 5px rgba(23, 43, 35, 0.04);
+}
+
+/* 黑胶囊主按钮 */
+.btn-black {
+  background: var(--yellow);
+  color: var(--on-yellow);
+  border-radius: 999px;
+  box-shadow: 0 8px 20px rgba(20, 24, 26, 0.22);
+}
+@media (prefers-color-scheme: dark) {
+  .btn-black { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45); }
+}
+
+/* 毛玻璃悬浮胶囊底部导航 */
+.glass-nav {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 999px;
+  box-shadow: 0 16px 40px rgba(23, 43, 35, 0.16), 0 3px 10px rgba(23, 43, 35, 0.08);
+}
+
+/* 点阵装饰 */
+.dot-grid {
+  background-image: radial-gradient(currentColor 1.3px, transparent 1.4px);
+  background-size: 9px 9px;
+}
+
+/* 9 关彩色渐变便当盒（每关一色；第 9 关深绿大卡） */
+.level-card { color: #ffffff; border-radius: 26px; }
+.level-card .level-dim { color: rgba(255, 255, 255, 0.82); }
+.level-card .level-track { background: rgba(255, 255, 255, 0.28); }
+.level-card .level-fill { background: #ffffff; }
+.level-1 { background: linear-gradient(135deg, #65a30d, #a3e635); }
+.level-2 { background: linear-gradient(135deg, #0d9488, #2dd4bf); }
+.level-3 { background: linear-gradient(135deg, #0284c7, #38bdf8); }
+.level-4 { background: linear-gradient(135deg, #7c3aed, #a78bfa); }
+.level-5 { background: linear-gradient(135deg, #db2777, #f472b6); }
+.level-6 { background: linear-gradient(135deg, #ea580c, #fb923c); }
+.level-7 { background: linear-gradient(135deg, #b45309, #f59e0b); }
+.level-8 { background: linear-gradient(135deg, #4f46e5, #818cf8); }
+.level-9 { background: linear-gradient(140deg, #052e22, #14532d 55%, #166534); }
 
 /* ---- UI 特效 ---- */
 @layer base {
@@ -96,12 +178,14 @@
 }
 @keyframes fade-slide-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .animate-in { animation: fade-slide-in .38s cubic-bezier(.22,.8,.32,1) both; }
-@keyframes feedback-in { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: none; } }
-.feedback-in { animation: feedback-in .34s cubic-bezier(.22,.8,.32,1) both; }
+/* 反馈卡入场走统一弹簧 */
+@keyframes feedback-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+.feedback-in { animation: feedback-in var(--spring-dur) var(--spring) both; }
 @keyframes shake-x { 0%,100%{transform:none} 20%{transform:translateX(-6px)} 40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
 .shake { animation: shake-x .42s ease both; }
-@keyframes pop-in { 0%{transform:scale(.96)} 55%{transform:scale(1.025)} 100%{transform:scale(1)} }
-.pop { animation: pop-in .38s cubic-bezier(.22,.8,.32,1) both; }
+/* 答对弹跳走统一弹簧 */
+@keyframes pop-in { 0%{transform:scale(.94)} 100%{transform:scale(1)} }
+.pop { animation: pop-in var(--spring-dur) var(--spring) both; }
 @keyframes section-flash { 0%{ box-shadow: 0 0 0 3px var(--accent); background: var(--surface-alt);} 100%{ box-shadow: 0 0 0 0 transparent; } }
 .section-flash { animation: section-flash 1.5s ease both; }
 .progress-fill { position: relative; overflow: hidden; transition: width .7s cubic-bezier(.22,.8,.32,1); }
@@ -109,10 +193,60 @@
 @keyframes progress-shine { 60%,100% { transform: translateX(100%);} }
 @keyframes confetti-fall { 0%{opacity:1; transform:translate(0,-6px) rotate(0)} 100%{opacity:0; transform:translate(var(--cx,0),64px) rotate(var(--cr,240deg))} }
 .confetti-piece { position:absolute; top:0; width:7px; height:11px; border-radius:2px; pointer-events:none; animation: confetti-fall .95s ease-out both; }
+
+/* 全站展开/收起：同一套弹簧参数，展开收起同参。
+   grid-template-rows 0fr<->1fr 让高度也走弹簧，不用测高。 */
+.expandable {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-4px);
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--spring-dur) var(--spring),
+    opacity var(--spring-dur) var(--spring),
+    transform var(--spring-dur) var(--spring),
+    visibility 0s linear var(--spring-dur);
+}
+.expandable.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--spring-dur) var(--spring),
+    opacity var(--spring-dur) var(--spring),
+    transform var(--spring-dur) var(--spring),
+    visibility 0s;
+}
+.expandable > .expandable-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* 首页大数字主卡呼吸光：青柠 + 蜜桃两团辉光慢循环，缩放压到最小 */
+.hero-glow { position: absolute; border-radius: 999px; pointer-events: none; filter: blur(38px); }
+.hero-glow-lime {
+  width: 240px; height: 240px; right: -70px; top: -90px;
+  background: radial-gradient(circle, rgba(163, 230, 53, 0.55), rgba(163, 230, 53, 0) 68%);
+  animation: hero-breathe 9s ease-in-out infinite;
+}
+.hero-glow-peach {
+  width: 220px; height: 220px; left: -80px; bottom: -110px;
+  background: radial-gradient(circle, rgba(253, 186, 116, 0.55), rgba(253, 186, 116, 0) 68%);
+  animation: hero-breathe 11s ease-in-out infinite reverse;
+}
+@keyframes hero-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.75; }
+  50% { transform: scale(1.035); opacity: 1; }
+}
+
 /* 代码高亮 */
 .tok-kw { color:#c792ea; } .tok-str { color:#a5d6a7; } .tok-com { color:#8b949e; font-style:italic; }
 .tok-builtin { color:#82aaff; } .tok-num { color:#f78c6c; }
 @media (prefers-reduced-motion: reduce) {
-  .animate-in,.feedback-in,.shake,.pop,.section-flash,.confetti-piece,.progress-fill::after { animation: none !important; }
+  .animate-in,.feedback-in,.shake,.pop,.section-flash,.confetti-piece,.progress-fill::after,
+  .hero-glow-lime,.hero-glow-peach { animation: none !important; }
+  .expandable { transition: none; }
   button { transition: none; } button:active:not(:disabled){ transform:none; }
 }

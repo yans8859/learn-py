@@ -122,14 +122,14 @@ export function App() {
   const returnSeed = route.type === "pattern" ? (route.returnSeed ?? 0) : 0;
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+    <div className="app-shell min-h-screen text-[var(--text)]">
       {/* Top safe-area spacer for notched phones (0 on desktop). */}
       <div
         aria-hidden="true"
-        className="sticky top-0 z-20 bg-[var(--bg)]"
+        className="sticky top-0 z-20"
         style={{ height: "env(safe-area-inset-top)" }}
       />
-      <main key={`${tab}-${route.type}`} className="animate-in mx-auto w-full max-w-3xl px-4 pb-28">
+      <main key={`${tab}-${route.type}`} className="animate-in mx-auto w-full max-w-3xl px-4 pb-32">
         {route.type === "problem" && currentProblem ? (
           <ProblemView
             key={`${currentProblem.id}-${route.seed}`}
@@ -177,6 +177,7 @@ export function App() {
               attemptedCount={attempted.length}
               accuracy={accuracy}
               wrongCount={wrong.length}
+              status={status}
               loading={progress.isPending}
               onStart={() => {
                 if (!nextProblem) return;
@@ -196,7 +197,7 @@ export function App() {
             />
             )}
             {progress.isError && (
-              <p className="mt-3 rounded-xl bg-[var(--bad-bg)] px-4 py-3 text-sm text-[var(--bad)]">
+              <p className="mt-3 rounded-[22px] bg-[var(--bad-bg)] px-4 py-3 text-sm text-[var(--bad)]">
                 进度没加载出来，先刷新一下页面再试。
               </p>
             )}
@@ -249,9 +250,9 @@ export function App() {
 
       <nav
         aria-label="主导航"
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--border)] bg-[var(--surface)]/95 pb-safe backdrop-blur"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-3 pb-safe"
       >
-        <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1 px-2 py-1.5">
+        <div className="glass-nav pointer-events-auto mx-auto mb-3 grid max-w-3xl grid-cols-4 gap-1 p-1.5">
           {(
             [
               { key: "practice", label: "刷题", icon: "practice" },
@@ -272,7 +273,7 @@ export function App() {
                 }}
                 className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[13px] ${
                   active
-                    ? "bg-[var(--surface-alt)] font-bold text-[var(--accent)]"
+                    ? "bg-[var(--yellow)] font-bold text-[var(--on-yellow)] shadow-md"
                     : "font-medium text-[var(--dim)]"
                 }`}
               >
@@ -323,6 +324,18 @@ function Confetti() {
   );
 }
 
+/** 全站展开/收起统一弹簧：展开与收起同一套参数（见 theme.css .expandable）。 */
+function Expandable(props: { open: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={`expandable ${props.open ? "open" : ""}`}
+      aria-hidden={!props.open}
+    >
+      <div className="expandable-inner">{props.children}</div>
+    </div>
+  );
+}
+
 function Hero(props: {
   nextProblem: Problem | null;
   masteredCount: number;
@@ -330,77 +343,143 @@ function Hero(props: {
   attemptedCount: number;
   accuracy: number | null;
   wrongCount: number;
+  status: Map<string, ProblemStatus>;
   loading: boolean;
   onStart: () => void;
   onLearnFirst: () => void;
 }) {
   const pct =
     props.total > 0 ? Math.round((props.masteredCount / props.total) * 100) : 0;
+  const levelStats = LEVELS.map((l) => {
+    const all = PROBLEMS.filter((x) => x.level === l.level);
+    const done = all.filter((x) => props.status.get(x.id)?.lastCorrect).length;
+    return { ...l, done, total: all.length };
+  });
   return (
-    <section className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
-      <p className="text-sm text-[var(--dim)]">
-        已做对 {props.masteredCount} / {props.total} 题
-        {props.accuracy !== null && ` · 答对率 ${props.accuracy}%`}
-        {props.wrongCount > 0 && ` · ${props.wrongCount} 道待攻克`}
-      </p>
-      <div
-        className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-alt)]"
-        role="progressbar"
-        aria-valuenow={pct}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label="刷题进度"
-      >
+    <section className="card relative mt-4 overflow-hidden p-5">
+      {/* 呼吸光：青柠 + 蜜桃两团辉光慢循环 */}
+      <span aria-hidden="true" className="hero-glow hero-glow-lime" />
+      <span aria-hidden="true" className="hero-glow hero-glow-peach" />
+      <span
+        aria-hidden="true"
+        className="dot-grid absolute right-5 top-16 h-16 w-24 text-[var(--dim)] opacity-25"
+      />
+      <div className="relative">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-[var(--yellow)] px-3 py-1 text-xs font-bold text-[var(--on-yellow)]">
+            Python 零基础刷题
+          </span>
+          <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1 text-xs font-medium text-[var(--dim)]">
+            9 关 · {props.total} 题 · 42 套路
+          </span>
+          {props.accuracy !== null && (
+            <span className="rounded-full bg-[var(--good-bg)] px-3 py-1 text-xs font-bold text-[var(--good)]">
+              答对率 {props.accuracy}%
+            </span>
+          )}
+          {props.wrongCount > 0 && (
+            <span className="rounded-full bg-[var(--bad-bg)] px-3 py-1 text-xs font-bold text-[var(--bad)]">
+              {props.wrongCount} 道待攻克
+            </span>
+          )}
+        </div>
+        <div className="mt-4 flex items-end gap-3">
+          <p className="text-[64px] font-extrabold leading-none tracking-tight">
+            {props.masteredCount}
+            <span className="text-2xl font-bold text-[var(--dim)]">
+              {" "}
+              / {props.total}
+            </span>
+          </p>
+          <p className="pb-1.5 text-sm text-[var(--dim)]">
+            已做对题目
+            <br />
+            完成 {pct}%
+          </p>
+        </div>
+        {/* 每关细柱图 */}
         <div
-          className="progress-fill h-full rounded-full bg-[var(--accent)]"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      {props.loading ? (
-        <p className="mt-4 text-base text-[var(--dim)]">正在加载你的进度…</p>
-      ) : props.nextProblem ? (
-        <>
-          <h1 className="mt-4 font-sans tracking-tight text-2xl font-bold leading-snug">
-            {props.attemptedCount === 0 ? "从第一题开始" : "继续刷题"}：
-            {props.nextProblem.title}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--dim)]">
-            第 {props.nextProblem.level} 关 · {props.nextProblem.stage} ·{" "}
-            {props.nextProblem.kind === "choice" ? "选择题" : "程序题"}
-            {" · 相关基础："}
-            {patternById(props.nextProblem.patternId)?.title}
-          </p>
-          <p className="mt-2 text-sm text-[var(--dim)]">
-            先看这道题相关的套路讲解：原理版看懂逻辑，考试版记压缩写法，再回来刷。
-          </p>
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={props.onLearnFirst}
-              className="min-h-12 rounded-xl bg-[var(--yellow)] px-5 py-3 text-base font-bold text-[var(--on-yellow)]"
-            >
-              先看基础：
+          className="mt-4 grid grid-cols-9 items-end gap-1.5"
+          role="img"
+          aria-label={levelStats
+            .map((l) => `第${l.level}关已做对 ${l.done}/${l.total}`)
+            .join("，")}
+        >
+          {levelStats.map((l) => (
+            <div key={l.level} className="flex flex-col items-center gap-1">
+              <div className="flex h-12 w-full items-end overflow-hidden rounded-full bg-[var(--surface-alt)]">
+                <div
+                  className={`level-${l.level} w-full rounded-full transition-[height] duration-700`}
+                  style={{
+                    height: `${l.total ? Math.max((l.done / l.total) * 100, l.done > 0 ? 12 : 0) : 0}%`,
+                  }}
+                />
+              </div>
+              <span className="font-mono text-[10px] text-[var(--dim)]">
+                {l.level}关
+              </span>
+            </div>
+          ))}
+        </div>
+        <div
+          className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-alt)]"
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="刷题进度"
+        >
+          <div
+            className="progress-fill h-full rounded-full bg-[var(--accent)]"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        {props.loading ? (
+          <p className="mt-4 text-base text-[var(--dim)]">正在加载你的进度…</p>
+        ) : props.nextProblem ? (
+          <>
+            <h1 className="mt-4 font-sans text-2xl font-bold leading-snug tracking-tight">
+              {props.attemptedCount === 0 ? "从第一题开始" : "继续刷题"}：
+              {props.nextProblem.title}
+            </h1>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              第 {props.nextProblem.level} 关 · {props.nextProblem.stage} ·{" "}
+              {props.nextProblem.kind === "choice" ? "选择题" : "程序题"}
+              {" · 相关基础："}
               {patternById(props.nextProblem.patternId)?.title}
-            </button>
-            <button
-              type="button"
-              onClick={props.onStart}
-              className="min-h-12 rounded-xl border border-[var(--border)] px-5 py-3 text-base font-medium"
-            >
-              直接开始这道题
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <h1 className="mt-4 font-sans tracking-tight text-2xl font-bold">
-            全部题目都做对了
-          </h1>
-          <p className="mt-1 text-sm text-[var(--dim)]">
-            可以去「先学基础」复习，或者从题单里挑题再练一遍巩固。
-          </p>
-        </>
-      )}
+            </p>
+            <p className="mt-2 text-sm text-[var(--dim)]">
+              先看这道题相关的套路讲解：原理版看懂逻辑，考试版记压缩写法，再回来刷。
+            </p>
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <button
+                type="button"
+                onClick={props.onLearnFirst}
+                className="btn-black min-h-12 px-5 py-3 text-base font-bold"
+              >
+                先看基础：
+                {patternById(props.nextProblem.patternId)?.title}
+              </button>
+              <button
+                type="button"
+                onClick={props.onStart}
+                className="card-sm min-h-12 rounded-full px-5 py-3 text-base font-medium"
+              >
+                直接开始这道题
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h1 className="mt-4 font-sans text-2xl font-bold tracking-tight">
+              全部题目都做对了
+            </h1>
+            <p className="mt-1 text-sm text-[var(--dim)]">
+              可以去「先学基础」复习，或者从题单里挑题再练一遍巩固。
+            </p>
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -438,7 +517,7 @@ function ProblemRow(props: {
     <button
       type="button"
       onClick={() => props.onOpen(p.id)}
-      className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-[var(--surface)] px-4 py-3 text-left shadow-sm"
+      className="flex min-w-0 flex-1 items-center gap-3 card-sm px-4 py-3 text-left"
     >
       <span
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
@@ -464,7 +543,7 @@ function ProblemRow(props: {
         type="button"
         onClick={() => props.onOpenPattern?.(p.patternId)}
         aria-label={`先看基础：${patternById(p.patternId)?.title ?? ""}`}
-        className="shrink-0 rounded-xl bg-[var(--surface-alt)] px-3 py-2 text-sm font-medium text-[var(--accent)]"
+        className="shrink-0 rounded-[22px] bg-[var(--surface-alt)] px-3 py-2 text-sm font-medium text-[var(--accent)]"
       >
         先看
         <br />
@@ -493,7 +572,63 @@ function PracticeList(props: {
       <p className="mt-1 text-sm text-[var(--dim)]">
         第 1-5 关打地基，第 6-8 关考试写法专项，第 9 关判题实战（严格逐字符判题双档）。每关刷题前先点「刷本关前先看」，原理版＋考试版对照看懂了再做题。
       </p>
-      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="按关卡筛选">
+      {/* 9 关彩色渐变便当盒：点卡筛选该关，再点取消 */}
+      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        {LEVELS.map((l, li) => {
+          const all = PROBLEMS.filter((x) => x.level === l.level);
+          const done = all.filter(
+            (x) => props.status.get(x.id)?.lastCorrect,
+          ).length;
+          const pct = all.length ? Math.round((done / all.length) * 100) : 0;
+          const selected = level === l.level;
+          return (
+            <button
+              key={l.level}
+              type="button"
+              aria-pressed={selected}
+              onClick={() => setLevel(selected ? 0 : l.level)}
+              style={{ animationDelay: `${li * 45}ms` }}
+              className={`animate-in level-card level-${l.level} relative overflow-hidden p-4 text-left shadow-lg ${
+                l.level === 9 ? "col-span-2 sm:col-span-3" : ""
+              } ${selected ? "ring-4 ring-[var(--yellow)]/70" : ""}`}
+            >
+              <span
+                aria-hidden="true"
+                className="dot-grid absolute -right-2 -top-2 h-14 w-20 text-white opacity-25"
+              />
+              <span className="relative flex items-center gap-2">
+                <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-bold">
+                  第 {l.level} 关
+                </span>
+                {all.length > 0 && done === all.length && (
+                  <span className="pop rounded-full bg-white px-2 py-0.5 text-xs font-bold text-emerald-900">
+                    本关完成
+                  </span>
+                )}
+                <span className="ml-auto font-mono text-xs font-bold">
+                  {done}/{all.length}
+                </span>
+              </span>
+              <span className="relative mt-2 block text-base font-bold leading-snug">
+                {l.title}
+              </span>
+              <span className="level-dim relative mt-1 line-clamp-2 block text-xs leading-5">
+                {l.desc}
+              </span>
+              <span className="level-track relative mt-3 block h-1.5 overflow-hidden rounded-full">
+                <span
+                  className="level-fill progress-fill block h-full rounded-full"
+                  style={{ width: `${pct}%` }}
+                />
+              </span>
+              <span className="level-dim relative mt-1.5 block text-xs">
+                {all.length} 题 · 已做对 {done} · {pct}%
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="按关卡筛选">
         <FilterChip label="全部关卡" active={level === 0} onClick={() => setLevel(0)} />
         {LEVELS.map((l) => (
           <FilterChip
@@ -541,7 +676,7 @@ function PracticeList(props: {
               );
             })()}
             <p className="mt-0.5 text-sm text-[var(--dim)]">{l.desc}</p>
-            <div className="mt-3 rounded-xl bg-[var(--surface-alt)] px-4 py-3">
+            <div className="mt-3 rounded-[22px] bg-[var(--surface-alt)] px-4 py-3">
               <p className="text-sm font-bold">
                 刷本关前先看（{PATTERNS.filter((x) => x.level === l.level).length}{" "}
                 个基础）
@@ -593,8 +728,8 @@ function FilterChip(props: {
       onClick={props.onClick}
       className={`min-h-9 rounded-full px-3 py-1.5 text-sm ${
         props.active
-          ? "bg-[var(--accent)] font-medium text-[var(--on-accent)]"
-          : "bg-[var(--surface)] text-[var(--dim)] shadow-sm"
+          ? "bg-[var(--yellow)] font-bold text-[var(--on-yellow)] shadow-md"
+          : "card-sm text-[var(--dim)]"
       }`}
     >
       {props.label}
@@ -631,7 +766,7 @@ function PatternList(props: {
                     type="button"
                     onClick={() => props.onOpen(pattern.id)}
                     style={{ animationDelay: `${Math.min(pi, 12) * 35}ms` }}
-                    className="animate-in rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left shadow-sm"
+                    className="animate-in card-sm px-4 py-3 text-left"
                   >
                     <span className="block text-base font-bold">
                       {pattern.title}
@@ -1075,7 +1210,7 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
         考试范围内的全部基础，一页看完：{SUMMARY_SECTIONS.length} 节、{totalPoints}{" "}
         条，含一节「判题系统避坑」。点目录直达任意一节，或用搜索全局找；有对应套路的节末尾能点进详细讲解。
       </p>
-      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 mt-3 bg-[var(--bg)]/95 px-4 py-2 backdrop-blur">
+      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 mt-3 px-4 py-2 backdrop-blur-md">
         <div className="flex gap-2">
           <input
             type="search"
@@ -1086,16 +1221,16 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
             }}
             placeholder="搜知识点，比如 map、推导式、lambda、集合"
             aria-label="搜知识点"
-            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-base shadow-sm outline-none ring-[var(--accent)] focus:ring-2"
+            className="card-sm min-h-11 min-w-0 flex-1 rounded-full px-4 py-2 text-base outline-none ring-[var(--accent)] focus:ring-2"
           />
           <button
             type="button"
             aria-expanded={tocOpen}
             onClick={() => setTocOpen((v) => !v)}
-            className={`min-h-11 shrink-0 rounded-xl px-4 py-2 text-sm font-bold shadow-sm ${
+            className={`min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
               tocOpen
-                ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                : "border border-[var(--border)] bg-[var(--surface)]"
+                ? "bg-[var(--yellow)] text-[var(--on-yellow)] shadow-md"
+                : "card-sm"
             }`}
           >
             目录
@@ -1120,16 +1255,16 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
               onClick={() => setCategory(c.name)}
               className={`min-h-9 shrink-0 rounded-full px-3 py-1.5 text-sm ${
                 category === c.name
-                  ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]"
-                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--dim)]"
+                  ? "bg-[var(--yellow)] font-bold text-[var(--on-yellow)] shadow-md"
+                  : "card-sm text-[var(--dim)]"
               }`}
             >
               {c.name} {c.count}
             </button>
           ))}
         </div>
-        {tocOpen && (
-          <div className="feedback-in mt-2 max-h-[55vh] overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-lg">
+        <Expandable open={tocOpen}>
+          <div className="card mt-2 max-h-[55vh] overflow-y-auto p-3">
             {SUMMARY_CATEGORIES.map((c) => (
               <div key={c.name} className="mb-2 last:mb-0">
                 <p className="px-1 py-1 text-xs font-bold text-[var(--dim)]">
@@ -1157,10 +1292,10 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
               </div>
             ))}
           </div>
-        )}
+        </Expandable>
       </div>
       {sections.length === 0 && (
-        <p className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-6 text-center text-sm text-[var(--dim)] shadow-sm">
+        <p className="card mt-4 px-4 py-6 text-center text-sm text-[var(--dim)]">
           没搜到「{query}」，换个词试试，比如循环、字典、报错。
         </p>
       )}
@@ -1169,7 +1304,7 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
           key={section.title}
           id={`summary-section-${section.index}`}
           style={{ animationDelay: `${Math.min(si, 10) * 35}ms` }}
-          className={`animate-in mt-4 scroll-mt-40 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm ${
+          className={`animate-in card mt-4 scroll-mt-40 px-4 py-3 ${
             flash === section.index ? "section-flash" : ""
           }`}
         >
@@ -1266,7 +1401,7 @@ function highlightLine(line: string, keyPrefix: string): ReactNode[] {
 function CodeBlock(props: { code: string; lineNumbers?: boolean }) {
   const lines = props.code.split("\n");
   return (
-    <div className="overflow-x-auto rounded-xl bg-[var(--code-bg)] px-4 py-3">
+    <div className="overflow-x-auto rounded-[22px] bg-[var(--code-bg)] px-4 py-3">
       <pre className="font-mono text-sm leading-6 text-[var(--code-text)]">
         {lines.map((line, i) => (
           <div key={i} className="flex">
@@ -1327,7 +1462,7 @@ function PatternView(props: {
           </p>
           <CodeBlock code={pattern.examCode} />
           {pattern.compressNote && (
-            <p className="mt-2 rounded-xl bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
+            <p className="mt-2 rounded-[22px] bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
               <span className="font-bold">压缩在哪一步：</span>
               {pattern.compressNote.replace(/^压缩在[^：]*：/, "")}
             </p>
@@ -1339,7 +1474,7 @@ function PatternView(props: {
         {pattern.steps.map((step, i) => (
           <li
             key={i}
-            className="flex gap-3 rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm"
+            className="card-sm flex gap-3 px-4 py-3"
           >
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-mono text-xs font-bold text-[var(--on-accent)]">
               {i + 1}
@@ -1348,7 +1483,7 @@ function PatternView(props: {
           </li>
         ))}
       </ol>
-      <div className="mt-4 rounded-xl bg-[var(--bad-bg)] px-4 py-3">
+      <div className="mt-4 rounded-[22px] bg-[var(--bad-bg)] px-4 py-3">
         <p className="text-sm font-bold text-[var(--bad)]">常见坑</p>
         <p className="mt-1 text-sm leading-6">{pattern.pitfall}</p>
       </div>
@@ -1356,7 +1491,7 @@ function PatternView(props: {
         <button
           type="button"
           onClick={props.onBack}
-          className="mt-5 min-h-12 w-full rounded-xl bg-[var(--yellow)] px-5 py-3 text-base font-bold text-[var(--on-yellow)]"
+          className="mt-5 min-h-12 w-full btn-black px-5 py-3 text-base font-bold text-[var(--on-yellow)]"
         >
           看懂了，回去做这道题：{props.returnProblem.title}
         </button>
@@ -1381,7 +1516,7 @@ function PatternView(props: {
           <button
             type="button"
             onClick={() => props.onOpenPattern(prev.id)}
-            className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm shadow-sm"
+            className="card-sm min-h-11 flex-1 rounded-full px-3 py-2 text-sm"
           >
             ← {prev.title}
           </button>
@@ -1390,7 +1525,7 @@ function PatternView(props: {
           <button
             type="button"
             onClick={() => props.onOpenPattern(next.id)}
-            className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-medium text-[var(--on-accent)]"
+            className="min-h-11 flex-1 btn-black px-3 py-2 text-sm font-bold"
           >
             {next.title} →
           </button>
@@ -1410,6 +1545,7 @@ function WrongBook(props: {
   onReset: () => void;
 }) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const [openExplainId, setOpenExplainId] = useState<string | null>(null);
   return (
     <section className="mt-5">
       <h2 className="font-sans tracking-tight text-xl font-bold">错题本</h2>
@@ -1417,7 +1553,7 @@ function WrongBook(props: {
         做错的题自动收进来。重做时换数字、换选项顺序，不背原题答案，做对了就移出。
       </p>
       {props.wrong.length === 0 ? (
-        <div className="mt-4 rounded-xl bg-[var(--surface)] px-4 py-6 text-center shadow-sm">
+        <div className="card mt-4 px-4 py-6 text-center">
           <p className="text-base font-medium">错题本是空的</p>
           <p className="mt-1 text-sm text-[var(--dim)]">
             {props.mastered.length > 0
@@ -1430,10 +1566,7 @@ function WrongBook(props: {
           {props.wrong.map((p) => {
             const s = props.status.get(p.id);
             return (
-              <div
-                key={p.id}
-                className="rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm"
-              >
+              <div key={p.id} className="card-sm px-4 py-3">
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 text-base font-medium">
                     {p.title}
@@ -1451,22 +1584,60 @@ function WrongBook(props: {
                       minute: "2-digit",
                     })}`}
                 </p>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => props.onOpenPattern(p.patternId)}
-                    className="min-h-11 rounded-xl bg-[var(--surface-alt)] px-4 py-2 text-sm font-medium text-[var(--accent)]"
+                    className="min-h-11 rounded-full bg-[var(--surface-alt)] px-4 py-2 text-sm font-medium text-[var(--accent)]"
                   >
                     先看基础
                   </button>
                   <button
                     type="button"
+                    aria-expanded={openExplainId === p.id}
+                    onClick={() =>
+                      setOpenExplainId(openExplainId === p.id ? null : p.id)
+                    }
+                    className="min-h-11 rounded-full bg-[var(--surface-alt)] px-4 py-2 text-sm font-medium text-[var(--accent)]"
+                  >
+                    {openExplainId === p.id ? "收起解析" : "看解析"}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => props.onRedo(p.id)}
-                    className="min-h-11 flex-1 rounded-xl bg-[var(--yellow)] px-4 py-2 text-sm font-bold text-[var(--on-yellow)]"
+                    className="btn-black min-h-11 flex-1 px-4 py-2 text-sm font-bold"
                   >
                     {p.kind === "program" ? "换个数字重做" : "打乱选项重做"}
                   </button>
                 </div>
+                <Expandable open={openExplainId === p.id}>
+                  <div className="mt-3 rounded-[18px] bg-[var(--surface-alt)] px-4 py-3">
+                    {p.kind === "choice" ? (
+                      <>
+                        <p className="text-sm font-bold text-[var(--good)]">
+                          正确答案：{"ABCD"[p.answer]}. {p.options[p.answer]}
+                        </p>
+                        <p className="mt-1 text-sm leading-6">{p.explanation}</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-sm font-bold">提示</p>
+                        <p className="mt-1 text-sm leading-6">{p.hint}</p>
+                        <p className="mt-3 text-sm font-bold">逐步讲解</p>
+                        <ol className="mt-1 grid gap-1.5">
+                          {p.steps.map((step, i) => (
+                            <li key={i} className="flex gap-2 text-sm leading-6">
+                              <span className="font-mono text-xs font-bold text-[var(--accent)]">
+                                {i + 1}.
+                              </span>
+                              <span>{step}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </>
+                    )}
+                  </div>
+                </Expandable>
               </div>
             );
           })}
@@ -1491,7 +1662,7 @@ function WrongBook(props: {
         </>
       )}
       <div className="mt-8 border-t border-[var(--border)] pt-4">
-        {confirmReset ? (
+        <Expandable open={confirmReset}>
           <div className="flex gap-2">
             <button
               type="button"
@@ -1499,21 +1670,23 @@ function WrongBook(props: {
                 props.onReset();
                 setConfirmReset(false);
               }}
-              className="min-h-11 flex-1 rounded-xl bg-[var(--bad)] px-4 py-2 text-sm font-medium text-white"
+              className="min-h-11 flex-1 rounded-full bg-[var(--bad)] px-4 py-2 text-sm font-medium text-white"
             >
               确认清空全部进度
             </button>
             <button
               type="button"
               onClick={() => setConfirmReset(false)}
-              className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-4 py-2 text-sm shadow-sm"
+              className="card-sm min-h-11 flex-1 rounded-full px-4 py-2 text-sm"
             >
               取消
             </button>
           </div>
-        ) : (
+        </Expandable>
+        {!confirmReset && (
           <button
             type="button"
+            aria-expanded={confirmReset}
             onClick={() => setConfirmReset(true)}
             className="min-h-11 text-sm text-[var(--dim)]"
           >
@@ -1536,7 +1709,7 @@ function BasicsCard(props: {
   return (
     <section
       aria-label={`刷前先看：${pattern.title}`}
-      className="mt-4 rounded-2xl bg-[var(--surface)] p-4 shadow-sm ring-2 ring-[var(--accent)]"
+      className="card mt-4 p-4 ring-2 ring-[var(--accent)]/60"
     >
       <div className="flex items-center gap-2">
         <span className="shrink-0 rounded-full bg-[var(--yellow)] px-2 py-0.5 text-xs font-bold text-[var(--on-yellow)]">
@@ -1553,7 +1726,7 @@ function BasicsCard(props: {
         </button>
       </div>
       <p className="mt-2 text-sm leading-6">{pattern.oneLiner}</p>
-      {expanded && (
+      <Expandable open={expanded}>
         <>
           <div className="mt-3">
             <CodeBlock code={pattern.code} />
@@ -1566,12 +1739,12 @@ function BasicsCard(props: {
           >
             {showSteps ? "收起逐步讲解" : `看具体数字怎么走：${pattern.example}`}
           </button>
-          {showSteps && (
+          <Expandable open={showSteps}>
             <ol className="mt-2 grid gap-2">
               {pattern.steps.map((step, i) => (
                 <li
                   key={i}
-                  className="flex gap-3 rounded-xl bg-[var(--surface-alt)] px-3 py-2"
+                  className="flex gap-3 rounded-[22px] bg-[var(--surface-alt)] px-3 py-2"
                 >
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-mono text-xs font-bold text-[var(--on-accent)]">
                     {i + 1}
@@ -1580,8 +1753,8 @@ function BasicsCard(props: {
                 </li>
               ))}
             </ol>
-          )}
-          <div className="mt-3 rounded-xl bg-[var(--bad-bg)] px-3 py-2">
+          </Expandable>
+          <div className="mt-3 rounded-[18px] bg-[var(--bad-bg)] px-3 py-2">
             <p className="text-sm leading-6">
               <span className="font-bold text-[var(--bad)]">常见坑：</span>
               {pattern.pitfall}
@@ -1595,7 +1768,7 @@ function BasicsCard(props: {
             打开完整基础讲解，看完能直接回来做这道题 ›
           </button>
         </>
-      )}
+      </Expandable>
     </section>
   );
 }
@@ -1667,7 +1840,7 @@ function ProblemView(props: {
         <button
           type="button"
           onClick={props.onBack}
-          className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm shadow-sm"
+          className="card-sm min-h-11 flex-1 rounded-full px-3 py-2 text-sm"
         >
           回题单
         </button>
@@ -1675,7 +1848,7 @@ function ProblemView(props: {
           <button
             type="button"
             onClick={() => props.onNext(next.id)}
-            className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-medium text-[var(--on-accent)]"
+            className="min-h-11 flex-1 btn-black px-3 py-2 text-sm font-bold"
           >
             下一题：{next.title} →
           </button>
@@ -1731,12 +1904,12 @@ function ChoiceView(props: {
         {order.map((optionIdx, displayIdx) => {
           const isSelected = selected === displayIdx;
           const isAnswer = optionIdx === p.answer;
-          let cls = "bg-[var(--surface)] shadow-sm";
+          let cls = "card-sm";
           if (submitted && isAnswer)
             cls = "bg-[var(--good-bg)] ring-2 ring-[var(--good)]";
           else if (submitted && isSelected && !isAnswer)
             cls = "bg-[var(--bad-bg)] ring-2 ring-[var(--bad)]";
-          else if (isSelected) cls = "bg-[var(--accent)] text-[var(--on-accent)] ring-2 ring-[var(--accent)]";
+          else if (isSelected) cls = "bg-[var(--yellow)] text-[var(--on-yellow)] shadow-lg";
           return (
             <button
               key={displayIdx}
@@ -1745,7 +1918,7 @@ function ChoiceView(props: {
               aria-checked={isSelected}
               disabled={submitted}
               onClick={() => setSelected(displayIdx)}
-              className={`flex min-h-12 items-center gap-3 rounded-xl px-4 py-3 text-left text-base ${cls}`}
+              className={`flex min-h-12 items-center gap-3 rounded-[22px] px-4 py-3 text-left text-base ${cls}`}
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-alt)] font-mono text-sm font-bold">
                 {"ABCD"[displayIdx]}
@@ -1769,13 +1942,13 @@ function ChoiceView(props: {
             setSubmitted(true);
             props.onRecord(correct, p.options[order[selected ?? 0] ?? 0] ?? "", false);
           }}
-          className="mt-4 min-h-12 w-full rounded-xl bg-[var(--yellow)] px-5 py-3 text-base font-bold text-[var(--on-yellow)] disabled:opacity-40"
+          className="btn-black mt-4 min-h-12 w-full px-5 py-3 text-base font-bold disabled:opacity-40"
         >
           {selected === null ? "先选一个选项" : "提交答案"}
         </button>
       ) : (
         <div
-          className={`feedback-in relative mt-4 overflow-hidden rounded-xl px-4 py-3 ${
+          className={`feedback-in relative mt-4 overflow-hidden rounded-[24px] px-4 py-3 ${
             correct ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -1797,7 +1970,7 @@ function ChoiceView(props: {
                 setSubmitted(false);
                 setRound((r) => r + 1);
               }}
-              className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm font-medium shadow-sm"
+              className="card-sm min-h-11 flex-1 rounded-full px-3 py-2 text-sm font-medium"
             >
               打乱选项再做一次
             </button>
@@ -1805,7 +1978,7 @@ function ChoiceView(props: {
               <button
                 type="button"
                 onClick={props.onRedoVariant}
-                className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-medium text-[var(--on-accent)]"
+                className="min-h-11 flex-1 btn-black px-3 py-2 text-sm font-bold"
               >
                 换个问法重做
               </button>
@@ -1900,7 +2073,7 @@ function ProgramView(props: {
             type="button"
             aria-pressed={judgeMode === "learn"}
             onClick={() => setJudgeMode("learn")}
-            className={`min-h-11 flex-1 rounded-xl px-3 py-2 text-sm shadow-sm ${judgeMode === "learn" ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]" : "bg-[var(--surface)]"}`}
+            className={`min-h-11 flex-1 rounded-full px-3 py-2 text-sm ${judgeMode === "learn" ? "btn-black font-bold" : "card-sm"}`}
           >
             学习档（看差异）
           </button>
@@ -1908,20 +2081,20 @@ function ProgramView(props: {
             type="button"
             aria-pressed={judgeMode === "blind"}
             onClick={() => setJudgeMode("blind")}
-            className={`min-h-11 flex-1 rounded-xl px-3 py-2 text-sm shadow-sm ${judgeMode === "blind" ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]" : "bg-[var(--surface)]"}`}
+            className={`min-h-11 flex-1 rounded-full px-3 py-2 text-sm ${judgeMode === "blind" ? "btn-black font-bold" : "card-sm"}`}
           >
             模拟档（盲判，只报对错）
           </button>
         </div>
       )}
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <div className="rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm">
+        <div className="card-sm px-4 py-3">
           <p className="text-xs font-bold text-[var(--dim)]">样例输入</p>
           <pre className="mt-1 whitespace-pre-wrap font-mono text-sm leading-6">
             {sampleInput || "（无输入）"}
           </pre>
         </div>
-        <div className="rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm">
+        <div className="card-sm px-4 py-3">
           <p className="text-xs font-bold text-[var(--dim)]">样例输出</p>
           <pre className="mt-1 whitespace-pre-wrap font-mono text-sm leading-6">
             {sampleOutput || "（空）"}
@@ -1939,7 +2112,7 @@ function ProgramView(props: {
             setResults(null);
             setJudged(false);
           }}
-          className="min-h-12 flex-1 rounded-xl bg-[var(--surface)] px-4 py-3 text-base font-medium shadow-sm"
+          className="card-sm min-h-12 flex-1 rounded-full px-4 py-3 text-base font-medium"
         >
           运行样例
         </button>
@@ -1956,7 +2129,7 @@ function ProgramView(props: {
               viewedSolution,
             );
           }}
-          className="min-h-12 flex-[2] rounded-xl bg-[var(--yellow)] px-4 py-3 text-base font-bold text-[var(--on-yellow)]"
+          className="min-h-12 flex-[2] btn-black px-4 py-3 text-base font-bold text-[var(--on-yellow)]"
         >
           提交判题（{tests.length} 组测试）
         </button>
@@ -1964,7 +2137,7 @@ function ProgramView(props: {
 
       {sampleResult && (
         <div
-          className={`feedback-in relative mt-3 overflow-hidden rounded-xl px-4 py-3 ${
+          className={`feedback-in relative mt-3 overflow-hidden rounded-[24px] px-4 py-3 ${
             sampleResult.ok ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -1992,7 +2165,7 @@ function ProgramView(props: {
 
       {judged && results && (
         <div
-          className={`feedback-in relative mt-3 overflow-hidden rounded-xl px-4 py-3 ${
+          className={`feedback-in relative mt-3 overflow-hidden rounded-[24px] px-4 py-3 ${
             allPass ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -2078,14 +2251,14 @@ function ProgramView(props: {
                     setShowSolution(true);
                     setViewedSolution(true);
                   }}
-                  className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm font-medium shadow-sm"
+                  className="card-sm min-h-11 flex-1 rounded-full px-3 py-2 text-sm font-medium"
                 >
                   逐行对照参考解法
                 </button>
                 <button
                   type="button"
                   onClick={props.onRedoVariant}
-                  className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-medium text-[var(--on-accent)]"
+                  className="min-h-11 flex-1 btn-black px-3 py-2 text-sm font-bold"
                 >
                   换个数字再练
                 </button>
@@ -2102,7 +2275,7 @@ function ProgramView(props: {
               <button
                 type="button"
                 onClick={props.onRedoVariant}
-                className="mt-2 min-h-11 rounded-xl bg-[var(--surface)] px-4 py-2 text-sm font-medium shadow-sm"
+                className="mt-2 card-sm min-h-11 rounded-full px-4 py-2 text-sm font-medium"
               >
                 换个数字再练
               </button>
@@ -2116,7 +2289,7 @@ function ProgramView(props: {
           type="button"
           aria-expanded={showHint}
           onClick={() => setShowHint((v) => !v)}
-          className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm shadow-sm"
+          className="card-sm min-h-11 flex-1 rounded-full px-3 py-2 text-sm"
         >
           {showHint ? "收起提示" : "看提示"}
         </button>
@@ -2127,17 +2300,17 @@ function ProgramView(props: {
             setShowSolution((v) => !v);
             setViewedSolution(true);
           }}
-          className="min-h-11 flex-1 rounded-xl bg-[var(--surface)] px-3 py-2 text-sm shadow-sm"
+          className="card-sm min-h-11 flex-1 rounded-full px-3 py-2 text-sm"
         >
           {showSolution ? "收起参考解法" : "看参考解法（考试版＋原理版）"}
         </button>
       </div>
-      {showHint && (
-        <p className="mt-2 rounded-xl bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
+      <Expandable open={showHint}>
+        <p className="mt-2 rounded-[18px] bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
           {p.hint}
         </p>
-      )}
-      {showSolution && (
+      </Expandable>
+      <Expandable open={showSolution}>
         <div className="mt-3">
           <p className="mb-1.5 text-sm font-bold text-[var(--accent)]">
             考试版（压缩写法）
@@ -2156,7 +2329,7 @@ function ProgramView(props: {
             {p.steps.map((step, i) => (
               <li
                 key={i}
-                className="flex gap-3 rounded-xl bg-[var(--surface)] px-4 py-3 shadow-sm"
+                className="card-sm flex gap-3 px-4 py-3"
               >
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-mono text-xs font-bold text-[var(--on-accent)]">
                   {i + 1}
@@ -2166,7 +2339,7 @@ function ProgramView(props: {
             ))}
           </ol>
         </div>
-      )}
+      </Expandable>
     </div>
   );
 }
@@ -2215,7 +2388,7 @@ function CodeEditor(props: { code: string; onChange: (code: string) => void }) {
 
   return (
     <div className="mt-4">
-      <div className="flex overflow-hidden rounded-xl bg-[var(--code-bg)]">
+      <div className="flex overflow-hidden rounded-[22px] bg-[var(--code-bg)]">
         <div
           ref={gutterRef}
           aria-hidden="true"
@@ -2270,7 +2443,7 @@ function CodeEditor(props: { code: string; onChange: (code: string) => void }) {
             type="button"
             aria-label={`插入${s.label}`}
             onClick={() => insertAtCursor(s.insert)}
-            className="min-h-9 min-w-9 rounded-lg bg-[var(--surface)] px-2 py-1 font-mono text-sm shadow-sm"
+            className="card-sm min-h-9 min-w-9 rounded-full px-2 py-1 font-mono text-sm"
           >
             {s.label}
           </button>
