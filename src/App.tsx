@@ -3,7 +3,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -101,6 +100,21 @@ export function App() {
     attempts.length > 0
       ? Math.round((correctAttempts / attempts.length) * 100)
       : null;
+  const streak = (() => {
+    const days = new Set(
+      attempts.map((a) => new Date(a.createdAt).toDateString()),
+    );
+    let n = 0;
+    const d = new Date();
+    if (!days.has(d.toDateString())) d.setDate(d.getDate() - 1);
+    while (days.has(d.toDateString())) {
+      n += 1;
+      d.setDate(d.getDate() - 1);
+    }
+    return n;
+  })();
+  const nextProblem =
+    PROBLEMS.find((p) => !status.get(p.id)?.lastCorrect) ?? PROBLEMS[0];
 
   const openProblem = (id: string, seed = 0) =>
     setRoute({ type: "problem", id, seed });
@@ -133,7 +147,7 @@ export function App() {
         className="sticky top-0 z-20"
         style={{ height: "env(safe-area-inset-top)" }}
       />
-      <main key={`${tab}-${route.type}`} className="animate-in mx-auto w-full max-w-3xl px-2.5 pb-24 sm:px-3.5">
+      <main key={`${tab}-${route.type}`} className="animate-in mx-auto w-full max-w-3xl px-4 pb-28">
         {route.type === "problem" && currentProblem ? (
           <ProblemView
             key={`${currentProblem.id}-${route.seed}`}
@@ -179,11 +193,14 @@ export function App() {
               total={PROBLEMS.length}
               accuracy={accuracy}
               wrongCount={wrong.length}
+              streak={streak}
               status={status}
+              onContinue={() => nextProblem && openProblem(nextProblem.id)}
+              onWrong={() => setTab("wrong")}
             />
             )}
             {progress.isError && (
-              <p className="mt-3 rounded-[22px] bg-[var(--bad-bg)] px-4 py-3 text-sm text-[var(--bad)]">
+              <p className="mt-3 rounded-[20px] bg-[var(--bad-bg)] px-4 py-3 text-sm text-[var(--bad)]">
                 进度没加载出来，先刷新一下页面再试。
               </p>
             )}
@@ -238,7 +255,16 @@ export function App() {
         aria-label="主导航"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-2 pb-safe sm:px-3"
       >
-        <div className="glass-nav pointer-events-auto mx-auto mb-1.5 grid max-w-3xl grid-cols-4 gap-0.5 p-0.5">
+        <div className="glass-nav pointer-events-auto relative mx-auto mb-2 grid max-w-3xl grid-cols-4 gap-0 p-1">
+          <span
+            aria-hidden="true"
+            className="nav-slider absolute bottom-1 left-1 top-1 rounded-full bg-[var(--accent)]"
+            style={{
+              width: "calc((100% - 8px) / 4)",
+              transform: `translateX(${["practice", "patterns", "summary", "wrong"].indexOf(tab) * 100}%)`,
+              opacity: route.type === "home" ? 1 : 0,
+            }}
+          />
           {(
             [
               { key: "practice", label: "刷题", icon: "practice" },
@@ -257,16 +283,16 @@ export function App() {
                   setTab(item.key);
                   setRoute({ type: "home" });
                 }}
-                className={`relative flex min-h-10 flex-col items-center justify-center gap-0 rounded-full px-1 py-0.5 text-[11px] leading-4 ${
+                className={`relative z-[1] flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-xs leading-4 ${
                   active
-                    ? "bg-[var(--yellow)] font-bold text-[var(--on-yellow)] shadow-md"
+                    ? "font-bold text-[var(--on-accent)]"
                     : "font-medium text-[var(--dim)]"
                 }`}
               >
                 <NavIcon name={item.icon} />
                 <span>{item.label}</span>
                 {item.key === "wrong" && wrong.length > 0 && (
-                  <span className="absolute right-2 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">
+                  <span className="absolute right-2 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--bad)] px-1 text-xs font-bold text-white">
                     {wrong.length}
                   </span>
                 )}
@@ -310,55 +336,41 @@ function Confetti() {
   );
 }
 
-/**
- * 3D 倾斜光影：按住/移动时跟手微倾，镜面高光随指针位置流转，
- * 松手由 CSS 弹簧阻尼回正。只写 CSS 变量，不拦截点击。
- */
-function useTiltGlare<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const update = (event: ReactPointerEvent<T>) => {
-    const el = ref.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return;
-    if (event.pointerType === "touch" && event.buttons === 0) return;
-    const rect = el.getBoundingClientRect();
-    const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-    el.style.setProperty("--tilt-x", `${((0.5 - py) * 10).toFixed(2)}deg`);
-    el.style.setProperty("--tilt-y", `${((px - 0.5) * 10).toFixed(2)}deg`);
-    el.style.setProperty("--glare-x", `${(px * 100).toFixed(1)}%`);
-    el.style.setProperty("--glare-y", `${(py * 100).toFixed(1)}%`);
-    el.style.setProperty("--glare-opacity", "1");
-    el.dataset.tilting = "true";
-  };
-  const reset = () => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.setProperty("--tilt-x", "0deg");
-    el.style.setProperty("--tilt-y", "0deg");
-    el.style.setProperty("--glare-opacity", "0");
-    delete el.dataset.tilting;
-  };
-  return {
-    ref,
-    onPointerDown: update,
-    onPointerMove: update,
-    onPointerUp: reset,
-    onPointerCancel: reset,
-    onPointerLeave: reset,
-  };
-}
-
-/** 全站展开/收起：流体形变 + 统一弹簧手感（见 theme.css .expandable）。 */
+/** 全站展开/收起：简单高度过渡（见 theme.css .expandable）。 */
 function Expandable(props: { open: boolean; children: ReactNode }) {
   return (
     <div
-      className={`expandable fluid-morph ${props.open ? "open" : ""}`}
+      className={`expandable ${props.open ? "open" : ""}`}
       aria-hidden={!props.open}
     >
-      <div className="expandable-inner fluid-morph-inner">{props.children}</div>
+      <div className="expandable-inner">{props.children}</div>
     </div>
   );
+}
+
+/** 数字滚动：从旧值滚到新值，240ms 内完成，reduced-motion 直接到位。 */
+function NumberTicker({ value }: { value: number }) {
+  const [shown, setShown] = useState(value);
+  const prev = useRef(value);
+  useEffect(() => {
+    const from = prev.current;
+    prev.current = value;
+    if (from === value) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(value);
+      return;
+    }
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 240);
+      setShown(Math.round(from + (value - from) * t));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{shown}</>;
 }
 
 function Hero(props: {
@@ -366,101 +378,94 @@ function Hero(props: {
   total: number;
   accuracy: number | null;
   wrongCount: number;
+  streak: number;
   status: Map<string, ProblemStatus>;
+  onContinue: () => void;
+  onWrong: () => void;
 }) {
-  const tilt = useTiltGlare<HTMLElement>();
   const pct =
     props.total > 0 ? Math.round((props.masteredCount / props.total) * 100) : 0;
-  const levelStats = LEVELS.map((l) => {
-    const all = PROBLEMS.filter((x) => x.level === l.level);
-    const done = all.filter((x) => props.status.get(x.id)?.lastCorrect).length;
-    return { ...l, done, total: all.length };
+  const today = new Date().toLocaleDateString("zh-CN", {
+    month: "long",
+    day: "numeric",
+    weekday: "long",
   });
+  const ring = 2 * Math.PI * 34;
   return (
-    <section
-      {...tilt}
-      className="card hero-card conic-card tilt-glare relative mt-2 overflow-hidden p-3.5 sm:p-4"
-      aria-label="刷题数据"
-    >
-      {/* 呼吸光：青柠 + 蜜桃两团辉光慢循环 */}
-      <span aria-hidden="true" className="card-backlight" />
-      <span aria-hidden="true" className="hero-glow hero-glow-lime" />
-      <span aria-hidden="true" className="hero-glow hero-glow-peach" />
-      <span
-        aria-hidden="true"
-        className="dot-grid absolute right-3.5 top-10 h-10 w-16 text-[var(--dim)] opacity-20"
-      />
-      <div className="relative">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-[var(--yellow)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--on-yellow)]">
-            刷题数据
-          </span>
-          <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--dim)]">
-            9 关 · {props.total} 题 · 42 套路
-          </span>
-          {props.accuracy !== null && (
-            <span className="rounded-full bg-[var(--good-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--good)]">
-              答对率 {props.accuracy}%
-            </span>
-          )}
-          {props.wrongCount > 0 && (
-            <span className="rounded-full bg-[var(--bad-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--bad)]">
-              {props.wrongCount} 道待攻克
-            </span>
-          )}
-        </div>
-        <div className="mt-2 flex items-end gap-2">
-          <p className="text-[40px] font-extrabold leading-none tracking-tight sm:text-[47px]">
-            {props.masteredCount}
-            <span className="text-lg font-bold text-[var(--dim)]">
-              {" "}
-              / {props.total}
-            </span>
-          </p>
-          <p className="pb-0.5 text-xs leading-4 text-[var(--dim)]">
-            已做对题目
-            <br />
-            完成 {pct}%
-          </p>
-        </div>
-        {/* 每关细柱图 */}
-        <div
-          className="mt-2.5 grid grid-cols-9 items-end gap-1.5"
-          role="img"
-          aria-label={levelStats
-            .map((l) => `第${l.level}关已做对 ${l.done}/${l.total}`)
-            .join("，")}
-        >
-          {levelStats.map((l) => (
-            <div key={l.level} className="flex flex-col items-center gap-1">
-              <div className="flex h-7 w-full items-end overflow-hidden rounded-full bg-[var(--surface-alt)]">
-                <div
-                  className={`level-${l.level} w-full rounded-full transition-[height] duration-700`}
-                  style={{
-                    height: `${l.total ? Math.max((l.done / l.total) * 100, l.done > 0 ? 12 : 0) : 0}%`,
-                  }}
-                />
-              </div>
-              <span className="font-mono text-[10px] leading-none text-[var(--dim)]">
-                {l.level}
+    <section className="mt-4" aria-label="刷题数据">
+      {/* 小字标题 + 日期，不做大 hero */}
+      <div className="flex items-baseline justify-between gap-3 px-1">
+        <h1 className="text-lg font-bold tracking-tight">Python 零基础刷题</h1>
+        <p className="shrink-0 text-xs text-[var(--dim)]">{today}</p>
+      </div>
+      <p className="mt-1 px-1 text-xs text-[var(--dim)]">
+        144 题 · 9 关 · 判题双档
+      </p>
+      {/* 主卡便当盒：左格大数字 + 进度环，右两小格 */}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <div className="card row-span-2 flex flex-col justify-between p-4">
+          <p className="text-xs text-[var(--dim)]">已做对</p>
+          <div className="mt-2 flex items-center gap-3">
+            <svg width="80" height="80" viewBox="0 0 80 80" role="img" aria-label={`完成 ${pct}%`}>
+              <circle cx="40" cy="40" r="34" fill="none" stroke="var(--surface-alt)" strokeWidth="7" />
+              <circle
+                cx="40" cy="40" r="34" fill="none"
+                stroke="var(--accent)" strokeWidth="7" strokeLinecap="round"
+                strokeDasharray={ring}
+                strokeDashoffset={ring * (1 - pct / 100)}
+                transform="rotate(-90 40 40)"
+                style={{ transition: "stroke-dashoffset 240ms cubic-bezier(0.22,0.8,0.32,1)" }}
+              />
+              <text x="40" y="45" textAnchor="middle" fontSize="15" fontWeight="700" fill="var(--text)">
+                {pct}%
+              </text>
+            </svg>
+            <p className="text-[28px] font-extrabold leading-none tracking-tight">
+              <NumberTicker value={props.masteredCount} />
+              <span className="text-sm font-medium text-[var(--dim)]">
+                {" "}/ {props.total}
               </span>
-            </div>
-          ))}
-        </div>
-        <div
-          className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-alt)]"
-          role="progressbar"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="刷题进度"
-        >
+            </p>
+          </div>
           <div
-            className="progress-fill h-full rounded-full bg-[var(--accent)]"
-            style={{ width: `${pct}%` }}
-          />
+            className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--surface-alt)]"
+            role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}
+            aria-label="刷题进度"
+          >
+            <div className="progress-fill h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%` }} />
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={props.onWrong}
+          className="card p-4 text-left"
+          aria-label={`待攻克错题 ${props.wrongCount} 道，打开错题本`}
+        >
+          <p className="text-xs text-[var(--dim)]">待攻克错题</p>
+          <p className="mt-1 text-[28px] font-extrabold leading-none tracking-tight">
+            <NumberTicker value={props.wrongCount} />
+            <span className="text-sm font-medium text-[var(--dim)]"> 道</span>
+          </p>
+        </button>
+        <div className="card p-4">
+          <p className="text-xs text-[var(--dim)]">连续刷题</p>
+          <p className="mt-1 text-[28px] font-extrabold leading-none tracking-tight">
+            <NumberTicker value={props.streak} />
+            <span className="text-sm font-medium text-[var(--dim)]"> 天</span>
+          </p>
+          {props.accuracy !== null && (
+            <p className="mt-1 text-xs text-[var(--dim)]">答对率 {props.accuracy}%</p>
+          )}
         </div>
       </div>
+      {/* 全站唯一渐变：Border Beam 光边 */}
+      <button
+        type="button"
+        onClick={props.onContinue}
+        className="border-beam btn-black mt-2 min-h-12 w-full px-5 py-3 text-sm font-bold"
+      >
+        继续刷题
+      </button>
     </section>
   );
 }
@@ -494,11 +499,11 @@ function ProblemRow(props: {
 }) {
   const p = props.problem;
   return (
-    <div className="animate-in flex items-stretch gap-2" style={{ animationDelay: `${Math.min(props.index ?? 0, 12) * 35}ms` }}>
+    <div className="animate-in flex items-stretch gap-2" style={{ animationDelay: `${Math.min(props.index ?? 0, 6) * 30}ms` }}>
     <button
       type="button"
       onClick={() => props.onOpen(p.id)}
-      className="flex min-w-0 flex-1 items-center gap-2 card-sm px-2.5 py-2 text-left"
+      className="flex min-w-0 flex-1 items-center gap-3 card-sm px-3 py-3 text-left"
     >
       <span
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold ${
@@ -511,8 +516,8 @@ function ProblemRow(props: {
         {p.kind === "choice" ? "选" : "</>"}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium leading-5">{p.title}</span>
-        <span className="block text-[11px] leading-4 text-[var(--dim)]">
+        <span className="block text-sm font-medium">{p.title}</span>
+        <span className="block text-xs text-[var(--dim)]">
           {p.stage} · {p.kind === "choice" ? "选择题" : "程序题"} ·{" "}
           {patternById(p.patternId)?.title}
         </span>
@@ -524,7 +529,7 @@ function ProblemRow(props: {
         type="button"
         onClick={() => props.onOpenPattern?.(p.patternId)}
         aria-label={`先看基础：${patternById(p.patternId)?.title ?? ""}`}
-        className="shrink-0 rounded-2xl bg-[var(--surface-alt)] px-2 py-1 text-xs font-medium leading-4 text-[var(--accent)]"
+        className="card-sm shrink-0 px-2 py-1 text-xs font-medium text-[var(--accent)]"
       >
         先看
         <br />
@@ -535,63 +540,68 @@ function ProblemRow(props: {
   );
 }
 
+const LEVEL_DOTS = [
+  "#65a30d", "#0d9488", "#0284c7", "#7c3aed", "#db2777",
+  "#ea580c", "#b45309", "#4f46e5", "#166534",
+];
+
 function LevelBentoCard(props: {
   level: (typeof LEVELS)[number];
   index: number;
   done: number;
   total: number;
   selected: boolean;
+  current: boolean;
   onToggle: () => void;
 }) {
-  const tilt = useTiltGlare<HTMLButtonElement>();
   const l = props.level;
   const pct = props.total ? Math.round((props.done / props.total) * 100) : 0;
+  const finished = props.total > 0 && props.done === props.total;
   return (
     <button
-      {...tilt}
       type="button"
       aria-pressed={props.selected}
       onClick={props.onToggle}
-      style={{ animationDelay: `${props.index * 45}ms`, ["--backlight-delay" as string]: `${-props.index * 0.78}s` }}
-      className={`animate-in tilt-glare conic-card level-card level-${l.level} relative overflow-hidden p-2.5 text-left shadow-lg ${
-        l.level === 9 ? "col-span-2 sm:col-span-3" : ""
-      } ${props.selected ? "ring-4 ring-[var(--yellow)]/70" : ""}`}
+      className={`card text-left ${props.current ? "col-span-2 p-4" : "p-3"} ${
+        props.selected ? "outline-2 outline-[var(--accent)]" : ""
+      }`}
     >
-      <span
-        aria-hidden="true"
-        className="card-backlight"
-        style={{ animationDelay: "var(--backlight-delay, 0s)" }}
-      />
-      <span
-        aria-hidden="true"
-        className="dot-grid absolute -right-2 -top-2 h-10 w-14 text-white opacity-25"
-      />
-      <span className="relative flex items-center gap-1.5">
-        <span className="rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-bold">
-          第 {l.level} 关
-        </span>
-        {props.total > 0 && props.done === props.total && (
-          <span className="pop rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-900">
+      <span className="flex items-center gap-2">
+        <span
+          aria-hidden="true"
+          className="h-2 w-2 shrink-0 rounded-full"
+          style={{ background: LEVEL_DOTS[l.level - 1] }}
+        />
+        <span className="text-xs text-[var(--dim)]">第 {l.level} 关</span>
+        {props.current && !finished && (
+          <span className="rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-xs font-medium text-[var(--accent)]">
+            当前关
+          </span>
+        )}
+        {finished && (
+          <span className="pop rounded-full bg-[var(--good-bg)] px-2 py-0.5 text-xs font-bold text-[var(--good)]">
             本关完成
           </span>
         )}
-        <span className="ml-auto font-mono text-[11px] font-bold">
+        <span className="ml-auto font-mono text-xs text-[var(--dim)]">
           {props.done}/{props.total}
         </span>
       </span>
-      <span className="relative mt-1 block text-sm font-bold leading-snug">
+      <span className={`mt-2 block font-bold leading-snug ${props.current ? "text-lg" : "text-sm"}`}>
         {l.title}
       </span>
-      <span className="level-dim relative mt-0.5 line-clamp-2 block text-[11px] leading-4">
-        {l.desc}
-      </span>
-      <span className="level-track relative mt-1.5 block h-1.5 overflow-hidden rounded-full">
+      {props.current && (
+        <span className="mt-1 block text-xs leading-[18px] text-[var(--dim)]">
+          {l.desc}
+        </span>
+      )}
+      <span className="mt-3 block h-1.5 overflow-hidden rounded-full bg-[var(--surface-alt)]">
         <span
-          className="level-fill progress-fill block h-full rounded-full"
+          className="progress-fill block h-full rounded-full bg-[var(--accent)]"
           style={{ width: `${pct}%` }}
         />
       </span>
-      <span className="level-dim relative mt-1 block text-[11px] leading-4">
+      <span className="mt-2 block text-xs text-[var(--dim)]">
         {props.total} 题 · 已做对 {props.done} · {pct}%
       </span>
     </button>
@@ -610,14 +620,19 @@ function PracticeList(props: {
       (level === 0 || p.level === level) &&
       (kind === "all" || p.kind === kind),
   );
+  const currentLevel =
+    LEVELS.find((l) => {
+      const all = PROBLEMS.filter((x) => x.level === l.level);
+      return all.some((x) => !props.status.get(x.id)?.lastCorrect);
+    })?.level ?? 9;
   return (
-    <section className="mt-3">
-      <h2 className="font-sans tracking-tight text-base font-bold">题单</h2>
-      <p className="mt-0.5 text-xs leading-4 text-[var(--dim)]">
+    <section className="mt-6">
+      <h2 className="font-sans tracking-tight text-lg font-bold">题单</h2>
+      <p className="mt-1 text-xs text-[var(--dim)]">
         第 1-5 关打地基，第 6-8 关考试写法专项，第 9 关判题实战（严格逐字符判题双档）。每关刷题前先点「刷本关前先看」，原理版＋考试版对照看懂了再做题。
       </p>
-      {/* 9 关彩色渐变便当盒：点卡筛选该关，再点取消 */}
-      <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+      {/* 9 关便当盒：当前关整宽大卡，其余两列小卡，关卡色只用小圆点 */}
+      <div className="mt-3 grid grid-cols-2 gap-2">
         {LEVELS.map((l, li) => {
           const all = PROBLEMS.filter((x) => x.level === l.level);
           const done = all.filter(
@@ -632,12 +647,13 @@ function PracticeList(props: {
               done={done}
               total={all.length}
               selected={selected}
+              current={l.level === currentLevel}
               onToggle={() => setLevel(selected ? 0 : l.level)}
             />
           );
         })}
       </div>
-      <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="按关卡筛选">
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="按关卡筛选">
         <FilterChip label="全部关卡" active={level === 0} onClick={() => setLevel(0)} />
         {LEVELS.map((l) => (
           <FilterChip
@@ -648,7 +664,7 @@ function PracticeList(props: {
           />
         ))}
       </div>
-      <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="按题型筛选">
+      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="按题型筛选">
         <FilterChip label="全部题型" active={kind === "all"} onClick={() => setKind("all")} />
         <FilterChip label="选择题" active={kind === "choice"} onClick={() => setKind("choice")} />
         <FilterChip label="程序题" active={kind === "program"} onClick={() => setKind("program")} />
@@ -660,8 +676,8 @@ function PracticeList(props: {
           (p) => props.status.get(p.id)?.lastCorrect,
         ).length;
         return (
-          <div key={l.level} className="mt-5">
-            <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-bold">
+          <div key={l.level} className="mt-6">
+            <h3 className="flex flex-wrap items-center gap-2 text-sm font-bold">
               第 {l.level} 关 · {l.title}
               <span className="text-sm font-normal text-[var(--dim)]">
                 {done}/{items.length} 已做对
@@ -684,8 +700,8 @@ function PracticeList(props: {
                 </div>
               );
             })()}
-            <p className="mt-0.5 text-sm text-[var(--dim)]">{l.desc}</p>
-            <div className="mt-2 rounded-[18px] bg-[var(--surface-alt)] px-3 py-2.5">
+            <p className="mt-1 text-xs text-[var(--dim)]">{l.desc}</p>
+            <div className="card mt-3 px-4 py-3">
               <p className="text-sm font-bold">
                 刷本关前先看（{PATTERNS.filter((x) => x.level === l.level).length}{" "}
                 个基础）
@@ -696,14 +712,14 @@ function PracticeList(props: {
                     key={x.id}
                     type="button"
                     onClick={() => props.onOpenPattern(x.id)}
-                    className="min-h-9 rounded-full bg-[var(--surface)] px-3 py-1.5 text-sm font-medium text-[var(--accent)] shadow-sm"
+                    className="min-h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--accent)]"
                   >
                     {x.title} ›
                   </button>
                 ))}
               </div>
             </div>
-            <div className="mt-2 grid gap-1.5">
+            <div className="mt-3 grid gap-2">
               {items.map((p, i) => (
                 <ProblemRow
                   key={p.id}
@@ -735,9 +751,9 @@ function FilterChip(props: {
       type="button"
       aria-pressed={props.active}
       onClick={props.onClick}
-      className={`min-h-9 rounded-full px-3 py-1.5 text-sm ${
+      className={`min-h-9 rounded-full px-3 py-1 text-xs ${
         props.active
-          ? "bg-[var(--yellow)] font-bold text-[var(--on-yellow)] shadow-md"
+          ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]"
           : "card-sm text-[var(--dim)]"
       }`}
     >
@@ -1211,15 +1227,15 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
     }, 60);
   };
   return (
-    <section className="mt-3">
-      <h1 className="font-sans text-xl font-bold tracking-tight">
+    <section className="mt-4">
+      <h1 className="font-sans text-lg font-bold tracking-tight">
         知识点总结（基础＋考试写法＋判题避坑）
       </h1>
-      <p className="mt-1 text-sm leading-6 text-[var(--dim)]">
+      <p className="mt-1 text-xs text-[var(--dim)]">
         考试范围内的全部基础，一页看完：{SUMMARY_SECTIONS.length} 节、{totalPoints}{" "}
         条，含一节「判题系统避坑」。点目录直达任意一节，或用搜索全局找；有对应套路的节末尾能点进详细讲解。
       </p>
-      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-3 mt-2 px-3 py-1.5 backdrop-blur-md sm:-mx-4 sm:px-4">
+      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 mt-3 bg-[var(--bg)]/90 px-4 py-2 backdrop-blur-md">
         <div className="flex gap-2">
           <input
             type="search"
@@ -1238,7 +1254,7 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
             onClick={() => setTocOpen((v) => !v)}
             className={`min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
               tocOpen
-                ? "bg-[var(--yellow)] text-[var(--on-yellow)] shadow-md"
+                ? "bg-[var(--accent)] text-[var(--on-accent)]"
                 : "card-sm"
             }`}
           >
@@ -1246,7 +1262,7 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
           </button>
         </div>
         <div
-          className="mt-2 flex gap-1.5 overflow-x-auto pb-1"
+          className="mt-2 flex gap-2 overflow-x-auto pb-1"
           role="group"
           aria-label="按分类筛选"
         >
@@ -1262,9 +1278,9 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
               type="button"
               aria-pressed={category === c.name}
               onClick={() => setCategory(c.name)}
-              className={`min-h-9 shrink-0 rounded-full px-3 py-1.5 text-sm ${
+              className={`min-h-9 shrink-0 rounded-full px-3 py-1 text-xs ${
                 category === c.name
-                  ? "bg-[var(--yellow)] font-bold text-[var(--on-yellow)] shadow-md"
+                  ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]"
                   : "card-sm text-[var(--dim)]"
               }`}
             >
@@ -1273,13 +1289,13 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
           ))}
         </div>
         <Expandable open={tocOpen}>
-          <div className="card mt-2 max-h-[55vh] overflow-y-auto p-3">
+          <div className="card mt-2 max-h-[55vh] overflow-y-auto p-4">
             {SUMMARY_CATEGORIES.map((c) => (
-              <div key={c.name} className="mb-2 last:mb-0">
+              <div key={c.name} className="mb-4 last:mb-0">
                 <p className="px-1 py-1 text-xs font-bold text-[var(--dim)]">
                   {c.name}（{c.to - c.from} 节）
                 </p>
-                <div className="grid gap-0.5">
+                <div className="mt-1 grid grid-cols-2 gap-2">
                   {SUMMARY_SECTIONS.slice(c.from, c.to).map((sec, i) => {
                     const index = c.from + i;
                     return (
@@ -1287,7 +1303,7 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
                         key={sec.title}
                         type="button"
                         onClick={() => jumpTo(index)}
-                        className="flex min-h-10 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[var(--surface-alt)]"
+                        className="card-sm flex min-h-11 items-center gap-2 px-3 py-2 text-left text-xs"
                       >
                         <span className="w-6 shrink-0 font-mono text-xs text-[var(--dim)]">
                           {index + 1}
@@ -1312,12 +1328,12 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
         <div
           key={section.title}
           id={`summary-section-${section.index}`}
-          style={{ animationDelay: `${Math.min(si, 10) * 35}ms` }}
-          className={`animate-in card mt-3 scroll-mt-36 px-3.5 py-3 ${
+          style={{ animationDelay: `${Math.min(si, 6) * 30}ms` }}
+          className={`animate-in card mt-3 scroll-mt-40 px-4 py-4 ${
             flash === section.index ? "section-flash" : ""
           }`}
         >
-          <h2 className="flex flex-wrap items-center gap-2 text-base font-bold">
+          <h2 className="flex flex-wrap items-center gap-2 text-sm font-bold">
             <span className="font-mono text-xs font-medium text-[var(--dim)]">
               {section.index + 1}
             </span>
@@ -1326,9 +1342,9 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
               {section.category}
             </span>
           </h2>
-          <ul className="mt-2 grid gap-1.5">
+          <ul className="mt-3 grid gap-2">
             {section.points.map((point, i) => (
-              <li key={i} className="flex gap-2 text-sm leading-6">
+              <li key={i} className="flex gap-2 text-sm">
                 <span
                   aria-hidden="true"
                   className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
@@ -1346,7 +1362,7 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
                   key={id}
                   type="button"
                   onClick={() => props.onOpenPattern(id)}
-                  className="min-h-9 rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-medium text-[var(--accent)]"
+                  className="min-h-9 rounded-full border border-[var(--border)] px-3 py-1 text-xs font-medium text-[var(--accent)]"
                 >
                   详细讲解：{patternById(id)?.title} ›
                 </button>
@@ -1410,7 +1426,7 @@ function highlightLine(line: string, keyPrefix: string): ReactNode[] {
 function CodeBlock(props: { code: string; lineNumbers?: boolean }) {
   const lines = props.code.split("\n");
   return (
-    <div className="overflow-x-auto rounded-[22px] bg-[var(--code-bg)] px-4 py-3">
+    <div className="overflow-x-auto rounded-[20px] bg-[var(--code-bg)] px-4 py-3">
       <pre className="font-mono text-sm leading-6 text-[var(--code-text)]">
         {lines.map((line, i) => (
           <div key={i} className="flex">
@@ -1471,7 +1487,7 @@ function PatternView(props: {
           </p>
           <CodeBlock code={pattern.examCode} />
           {pattern.compressNote && (
-            <p className="mt-2 rounded-[22px] bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
+            <p className="mt-2 rounded-[20px] bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
               <span className="font-bold">压缩在哪一步：</span>
               {pattern.compressNote.replace(/^压缩在[^：]*：/, "")}
             </p>
@@ -1492,7 +1508,7 @@ function PatternView(props: {
           </li>
         ))}
       </ol>
-      <div className="mt-4 rounded-[22px] bg-[var(--bad-bg)] px-4 py-3">
+      <div className="mt-4 rounded-[20px] bg-[var(--bad-bg)] px-4 py-3">
         <p className="text-sm font-bold text-[var(--bad)]">常见坑</p>
         <p className="mt-1 text-sm leading-6">{pattern.pitfall}</p>
       </div>
@@ -1500,7 +1516,7 @@ function PatternView(props: {
         <button
           type="button"
           onClick={props.onBack}
-          className="mt-5 min-h-12 w-full btn-black px-5 py-3 text-base font-bold text-[var(--on-yellow)]"
+          className="mt-5 min-h-12 w-full btn-black px-5 py-3 text-base font-bold text-[var(--on-accent)]"
         >
           看懂了，回去做这道题：{props.returnProblem.title}
         </button>
@@ -1620,7 +1636,7 @@ function WrongBook(props: {
                   </button>
                 </div>
                 <Expandable open={openExplainId === p.id}>
-                  <div className="mt-3 rounded-[18px] bg-[var(--surface-alt)] px-4 py-3">
+                  <div className="mt-3 rounded-[20px] bg-[var(--surface-alt)] px-4 py-3">
                     {p.kind === "choice" ? (
                       <>
                         <p className="text-sm font-bold text-[var(--good)]">
@@ -1635,7 +1651,7 @@ function WrongBook(props: {
                         <p className="mt-3 text-sm font-bold">逐步讲解</p>
                         <ol className="mt-1 grid gap-1.5">
                           {p.steps.map((step, i) => (
-                            <li key={i} className="flex gap-2 text-sm leading-6">
+                            <li key={i} className="flex gap-2 text-sm">
                               <span className="font-mono text-xs font-bold text-[var(--accent)]">
                                 {i + 1}.
                               </span>
@@ -1721,7 +1737,7 @@ function BasicsCard(props: {
       className="card mt-4 p-4 ring-2 ring-[var(--accent)]/60"
     >
       <div className="flex items-center gap-2">
-        <span className="shrink-0 rounded-full bg-[var(--yellow)] px-2 py-0.5 text-xs font-bold text-[var(--on-yellow)]">
+        <span className="shrink-0 rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-bold text-[var(--on-accent)]">
           刷前先看
         </span>
         <h2 className="min-w-0 flex-1 text-base font-bold">{pattern.title}</h2>
@@ -1753,7 +1769,7 @@ function BasicsCard(props: {
               {pattern.steps.map((step, i) => (
                 <li
                   key={i}
-                  className="flex gap-3 rounded-[22px] bg-[var(--surface-alt)] px-3 py-2"
+                  className="flex gap-3 rounded-[20px] bg-[var(--surface-alt)] px-3 py-2"
                 >
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] font-mono text-xs font-bold text-[var(--on-accent)]">
                     {i + 1}
@@ -1763,7 +1779,7 @@ function BasicsCard(props: {
               ))}
             </ol>
           </Expandable>
-          <div className="mt-3 rounded-[18px] bg-[var(--bad-bg)] px-3 py-2">
+          <div className="mt-3 rounded-[20px] bg-[var(--bad-bg)] px-3 py-2">
             <p className="text-sm leading-6">
               <span className="font-bold text-[var(--bad)]">常见坑：</span>
               {pattern.pitfall}
@@ -1812,7 +1828,7 @@ function ProblemView(props: {
         </span>
         <StatusChip status={props.status} />
         {props.seed > 0 && (
-          <span className="rounded-full bg-[var(--yellow)] px-2 py-0.5 text-xs font-medium text-[var(--on-yellow)]">
+          <span className="rounded-full bg-[var(--accent)] px-2 py-0.5 text-xs font-medium text-[var(--on-accent)]">
             {p.kind === "program" ? "变式重做 · 换了数字" : "变式重做 · 选项已打乱"}
           </span>
         )}
@@ -1918,7 +1934,7 @@ function ChoiceView(props: {
             cls = "bg-[var(--good-bg)] ring-2 ring-[var(--good)]";
           else if (submitted && isSelected && !isAnswer)
             cls = "bg-[var(--bad-bg)] ring-2 ring-[var(--bad)]";
-          else if (isSelected) cls = "bg-[var(--yellow)] text-[var(--on-yellow)] shadow-lg";
+          else if (isSelected) cls = "bg-[var(--accent)] text-[var(--on-accent)]";
           return (
             <button
               key={displayIdx}
@@ -1927,7 +1943,7 @@ function ChoiceView(props: {
               aria-checked={isSelected}
               disabled={submitted}
               onClick={() => setSelected(displayIdx)}
-              className={`flex min-h-12 items-center gap-3 rounded-[22px] px-4 py-3 text-left text-base ${cls}`}
+              className={`flex min-h-12 items-center gap-3 rounded-[20px] px-4 py-3 text-left text-base ${cls}`}
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-alt)] font-mono text-sm font-bold">
                 {"ABCD"[displayIdx]}
@@ -1957,7 +1973,7 @@ function ChoiceView(props: {
         </button>
       ) : (
         <div
-          className={`feedback-in fluid-feedback relative mt-4 overflow-hidden rounded-[24px] px-4 py-3 ${
+          className={`feedback-in relative mt-4 overflow-hidden rounded-[20px] px-4 py-3 ${
             correct ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -2138,7 +2154,7 @@ function ProgramView(props: {
               viewedSolution,
             );
           }}
-          className="min-h-12 flex-[2] btn-black px-4 py-3 text-base font-bold text-[var(--on-yellow)]"
+          className="min-h-12 flex-[2] btn-black px-4 py-3 text-base font-bold text-[var(--on-accent)]"
         >
           提交判题（{tests.length} 组测试）
         </button>
@@ -2146,7 +2162,7 @@ function ProgramView(props: {
 
       {sampleResult && (
         <div
-          className={`feedback-in fluid-feedback relative mt-3 overflow-hidden rounded-[24px] px-4 py-3 ${
+          className={`feedback-in relative mt-3 overflow-hidden rounded-[20px] px-4 py-3 ${
             sampleResult.ok ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -2174,7 +2190,7 @@ function ProgramView(props: {
 
       {judged && results && (
         <div
-          className={`feedback-in fluid-feedback relative mt-3 overflow-hidden rounded-[24px] px-4 py-3 ${
+          className={`feedback-in relative mt-3 overflow-hidden rounded-[20px] px-4 py-3 ${
             allPass ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -2315,7 +2331,7 @@ function ProgramView(props: {
         </button>
       </div>
       <Expandable open={showHint}>
-        <p className="mt-2 rounded-[18px] bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
+        <p className="mt-2 rounded-[20px] bg-[var(--surface-alt)] px-4 py-3 text-sm leading-6">
           {p.hint}
         </p>
       </Expandable>
@@ -2397,7 +2413,7 @@ function CodeEditor(props: { code: string; onChange: (code: string) => void }) {
 
   return (
     <div className="mt-4">
-      <div className="flex overflow-hidden rounded-[22px] bg-[var(--code-bg)]">
+      <div className="flex overflow-hidden rounded-[20px] bg-[var(--code-bg)]">
         <div
           ref={gutterRef}
           aria-hidden="true"
