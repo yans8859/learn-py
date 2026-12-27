@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
 import {
@@ -129,7 +129,7 @@ export function App() {
         className="sticky top-0 z-20 bg-[var(--bg)]"
         style={{ height: "env(safe-area-inset-top)" }}
       />
-      <main className="mx-auto w-full max-w-3xl px-4 pb-28">
+      <main key={`${tab}-${route.type}`} className="animate-in mx-auto w-full max-w-3xl px-4 pb-28">
         {route.type === "problem" && currentProblem ? (
           <ProblemView
             key={`${currentProblem.id}-${route.seed}`}
@@ -249,40 +249,77 @@ export function App() {
 
       <nav
         aria-label="主导航"
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--border)] bg-[var(--surface)] pb-safe"
+        className="fixed inset-x-0 bottom-0 z-10 border-t border-[var(--border)] bg-[var(--surface)]/95 pb-safe backdrop-blur"
       >
-        <div className="mx-auto grid max-w-3xl grid-cols-4">
+        <div className="mx-auto grid max-w-3xl grid-cols-4 gap-1 px-2 py-1.5">
           {(
             [
-              { key: "practice", label: "刷题" },
-              { key: "patterns", label: "先学基础" },
-              { key: "summary", label: "知识点总结" },
-              {
-                key: "wrong",
-                label: wrong.length > 0 ? `错题本 ${wrong.length}` : "错题本",
-              },
-            ] as { key: Tab; label: string }[]
-          ).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              aria-pressed={tab === item.key && route.type === "home"}
-              onClick={() => {
-                setTab(item.key);
-                setRoute({ type: "home" });
-              }}
-              className={`min-h-12 px-1 py-3 text-[15px] font-medium ${
-                tab === item.key && route.type === "home"
-                  ? "text-[var(--accent)] shadow-[inset_0_3px_0_var(--yellow)]"
-                  : "text-[var(--dim)]"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+              { key: "practice", label: "刷题", icon: "practice" },
+              { key: "patterns", label: "先学基础", icon: "book" },
+              { key: "summary", label: "知识点总结", icon: "list" },
+              { key: "wrong", label: "错题本", icon: "wrong" },
+            ] as { key: Tab; label: string; icon: string }[]
+          ).map((item) => {
+            const active = tab === item.key && route.type === "home";
+            return (
+              <button
+                key={item.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setTab(item.key);
+                  setRoute({ type: "home" });
+                }}
+                className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[13px] ${
+                  active
+                    ? "bg-[var(--surface-alt)] font-bold text-[var(--accent)]"
+                    : "font-medium text-[var(--dim)]"
+                }`}
+              >
+                <NavIcon name={item.icon} />
+                <span>{item.label}</span>
+                {item.key === "wrong" && wrong.length > 0 && (
+                  <span className="absolute right-3 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">
+                    {wrong.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </nav>
     </div>
+  );
+}
+
+function NavIcon({ name }: { name: string }) {
+  const common = {
+    width: 20, height: 20, viewBox: "0 0 24 24", fill: "none",
+    stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const, "aria-hidden": true,
+  };
+  if (name === "book")
+    return (<svg {...common}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>);
+  if (name === "list")
+    return (<svg {...common}><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01" /></svg>);
+  if (name === "wrong")
+    return (<svg {...common}><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" /><path d="m9.5 8.5 5 5M14.5 8.5l-5 5" /></svg>);
+  return (<svg {...common}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>);
+}
+
+function Confetti() {
+  const pieces = [
+    ["8%", "#2563eb", "-18px", "200deg"], ["20%", "#16a34a", "10px", "-160deg"],
+    ["34%", "#f59e0b", "-8px", "260deg"], ["48%", "#ec4899", "16px", "180deg"],
+    ["62%", "#2563eb", "-14px", "-220deg"], ["76%", "#16a34a", "8px", "240deg"],
+    ["88%", "#f59e0b", "-10px", "-180deg"],
+  ] as const;
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+      {pieces.map(([left, bg, cx, cr], i) => (
+        <span key={i} className="confetti-piece" style={{ left, background: bg, animationDelay: `${i * 45}ms`, ["--cx" as string]: cx, ["--cr" as string]: cr }} />
+      ))}
+    </span>
   );
 }
 
@@ -300,14 +337,14 @@ function Hero(props: {
   const pct =
     props.total > 0 ? Math.round((props.masteredCount / props.total) * 100) : 0;
   return (
-    <section className="mt-4 rounded-2xl bg-[#16324f] p-5 text-white">
-      <p className="text-sm text-white/70">
+    <section className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-sm">
+      <p className="text-sm text-[var(--dim)]">
         已做对 {props.masteredCount} / {props.total} 题
         {props.accuracy !== null && ` · 答对率 ${props.accuracy}%`}
         {props.wrongCount > 0 && ` · ${props.wrongCount} 道待攻克`}
       </p>
       <div
-        className="mt-3 h-2 overflow-hidden rounded-full bg-white/20"
+        className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-alt)]"
         role="progressbar"
         aria-valuenow={pct}
         aria-valuemin={0}
@@ -315,25 +352,25 @@ function Hero(props: {
         aria-label="刷题进度"
       >
         <div
-          className="h-full rounded-full bg-[var(--yellow)] transition-all"
+          className="progress-fill h-full rounded-full bg-[var(--accent)]"
           style={{ width: `${pct}%` }}
         />
       </div>
       {props.loading ? (
-        <p className="mt-4 text-base text-white/80">正在加载你的进度…</p>
+        <p className="mt-4 text-base text-[var(--dim)]">正在加载你的进度…</p>
       ) : props.nextProblem ? (
         <>
-          <h1 className="mt-4 font-serif text-2xl font-bold leading-snug">
+          <h1 className="mt-4 font-sans tracking-tight text-2xl font-bold leading-snug">
             {props.attemptedCount === 0 ? "从第一题开始" : "继续刷题"}：
             {props.nextProblem.title}
           </h1>
-          <p className="mt-1 text-sm text-white/70">
+          <p className="mt-1 text-sm text-[var(--dim)]">
             第 {props.nextProblem.level} 关 · {props.nextProblem.stage} ·{" "}
             {props.nextProblem.kind === "choice" ? "选择题" : "程序题"}
             {" · 相关基础："}
             {patternById(props.nextProblem.patternId)?.title}
           </p>
-          <p className="mt-2 text-sm text-white/80">
+          <p className="mt-2 text-sm text-[var(--dim)]">
             先看这道题相关的套路讲解：原理版看懂逻辑，考试版记压缩写法，再回来刷。
           </p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -348,7 +385,7 @@ function Hero(props: {
             <button
               type="button"
               onClick={props.onStart}
-              className="min-h-12 rounded-xl border border-white/40 px-5 py-3 text-base font-medium text-white"
+              className="min-h-12 rounded-xl border border-[var(--border)] px-5 py-3 text-base font-medium"
             >
               直接开始这道题
             </button>
@@ -356,10 +393,10 @@ function Hero(props: {
         </>
       ) : (
         <>
-          <h1 className="mt-4 font-serif text-2xl font-bold">
+          <h1 className="mt-4 font-sans tracking-tight text-2xl font-bold">
             全部题目都做对了
           </h1>
-          <p className="mt-1 text-sm text-white/70">
+          <p className="mt-1 text-sm text-[var(--dim)]">
             可以去「先学基础」复习，或者从题单里挑题再练一遍巩固。
           </p>
         </>
@@ -390,13 +427,14 @@ function StatusChip({ status }: { status?: ProblemStatus }) {
 
 function ProblemRow(props: {
   problem: Problem;
+  index?: number;
   status?: ProblemStatus;
   onOpen: (id: string) => void;
   onOpenPattern?: (id: string) => void;
 }) {
   const p = props.problem;
   return (
-    <div className="flex items-stretch gap-2">
+    <div className="animate-in flex items-stretch gap-2" style={{ animationDelay: `${Math.min(props.index ?? 0, 12) * 35}ms` }}>
     <button
       type="button"
       onClick={() => props.onOpen(p.id)}
@@ -406,7 +444,7 @@ function ProblemRow(props: {
         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
           p.kind === "choice"
             ? "bg-[var(--surface-alt)] text-[var(--accent)]"
-            : "bg-[#16324f] text-[var(--yellow)]"
+            : "bg-[var(--text)] text-[var(--bg)]"
         }`}
         aria-hidden="true"
       >
@@ -451,7 +489,7 @@ function PracticeList(props: {
   );
   return (
     <section className="mt-5">
-      <h2 className="font-serif text-xl font-bold">题单</h2>
+      <h2 className="font-sans tracking-tight text-xl font-bold">题单</h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
         第 1-5 关打地基，第 6-8 关考试写法专项，第 9 关判题实战（严格逐字符判题双档）。每关刷题前先点「刷本关前先看」，原理版＋考试版对照看懂了再做题。
       </p>
@@ -479,12 +517,29 @@ function PracticeList(props: {
         ).length;
         return (
           <div key={l.level} className="mt-6">
-            <h3 className="text-base font-bold">
+            <h3 className="flex flex-wrap items-center gap-2 text-base font-bold">
               第 {l.level} 关 · {l.title}
-              <span className="ml-2 text-sm font-normal text-[var(--dim)]">
+              <span className="text-sm font-normal text-[var(--dim)]">
                 {done}/{items.length} 已做对
               </span>
+              {(() => {
+                const all = PROBLEMS.filter((p) => p.level === l.level);
+                const allDone = all.filter((p) => props.status.get(p.id)?.lastCorrect).length;
+                return all.length > 0 && allDone === all.length ? (
+                  <span className="pop rounded-full bg-[var(--good-bg)] px-2 py-0.5 text-xs font-bold text-[var(--good)]">本关完成</span>
+                ) : null;
+              })()}
             </h3>
+            {(() => {
+              const all = PROBLEMS.filter((p) => p.level === l.level);
+              const allDone = all.filter((p) => props.status.get(p.id)?.lastCorrect).length;
+              const pct = all.length ? Math.round((allDone / all.length) * 100) : 0;
+              return (
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-alt)]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`第${l.level}关进度`}>
+                  <div className="progress-fill h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%` }} />
+                </div>
+              );
+            })()}
             <p className="mt-0.5 text-sm text-[var(--dim)]">{l.desc}</p>
             <div className="mt-3 rounded-xl bg-[var(--surface-alt)] px-4 py-3">
               <p className="text-sm font-bold">
@@ -505,9 +560,10 @@ function PracticeList(props: {
               </div>
             </div>
             <div className="mt-3 grid gap-2">
-              {items.map((p) => (
+              {items.map((p, i) => (
                 <ProblemRow
                   key={p.id}
+                  index={i}
                   problem={p}
                   status={props.status.get(p.id)}
                   onOpen={props.onOpen}
@@ -552,7 +608,7 @@ function PatternList(props: {
 }) {
   return (
     <section className="mt-5">
-      <h2 className="font-serif text-xl font-bold">套路讲解：原理版＋考试版</h2>
+      <h2 className="font-sans tracking-tight text-xl font-bold">套路讲解：原理版＋考试版</h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
         按依赖顺序排：前五关地基，后三关考试写法专项。每个套路先原理版看懂逻辑，再考试版记压缩写法，最后点下面的题练。
       </p>
@@ -564,7 +620,7 @@ function PatternList(props: {
               第 {l.level} 关 · {l.title}
             </h3>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {patterns.map((pattern) => {
+              {patterns.map((pattern, pi) => {
                 const related = problemsForPattern(pattern.id);
                 const done = related.filter(
                   (p) => props.status.get(p.id)?.lastCorrect,
@@ -574,7 +630,8 @@ function PatternList(props: {
                     key={pattern.id}
                     type="button"
                     onClick={() => props.onOpen(pattern.id)}
-                    className="rounded-xl bg-[var(--surface)] px-4 py-3 text-left shadow-sm"
+                    style={{ animationDelay: `${Math.min(pi, 12) * 35}ms` }}
+                    className="animate-in rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left shadow-sm"
                   >
                     <span className="block text-base font-bold">
                       {pattern.title}
@@ -956,52 +1013,181 @@ function SummaryText({ text }: { text: string }) {
   );
 }
 
+const SUMMARY_CATEGORIES = [
+  { name: "基础", from: 0, to: 12 },
+  { name: "考试写法", from: 12, to: 20 },
+  { name: "进阶", from: 20, to: 25 },
+  { name: "认得出", from: 25, to: 27 },
+  { name: "避坑与规范", from: 27, to: 30 },
+] as const;
+
+function summaryCategoryOf(index: number): string {
+  return (
+    SUMMARY_CATEGORIES.find((c) => index >= c.from && index < c.to)?.name ??
+    "基础"
+  );
+}
+
 function SummaryView(props: { onOpenPattern: (id: string) => void }) {
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<string>("全部");
+  const [tocOpen, setTocOpen] = useState(false);
+  const [flash, setFlash] = useState<number | null>(null);
+  const flashTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(flashTimer.current), []);
   const q = query.trim().toLowerCase();
-  const sections = SUMMARY_SECTIONS.map((section) => ({
+  const sections = SUMMARY_SECTIONS.map((section, index) => ({
     ...section,
+    index,
+    category: summaryCategoryOf(index),
     points:
       q === "" || section.title.toLowerCase().includes(q)
         ? section.points
-        : section.points.filter((p) => p.toLowerCase().includes(q)),
-  })).filter((section) => section.points.length > 0);
+        : section.points.filter((pt) => pt.toLowerCase().includes(q)),
+  })).filter(
+    (section) =>
+      section.points.length > 0 &&
+      (category === "全部" || section.category === category),
+  );
   const totalPoints = SUMMARY_SECTIONS.reduce(
-    (sum, s) => sum + s.points.length,
+    (sum, sec) => sum + sec.points.length,
     0,
   );
+  const jumpTo = (index: number) => {
+    setTocOpen(false);
+    setQuery("");
+    setCategory("全部");
+    setFlash(index);
+    window.clearTimeout(flashTimer.current);
+    flashTimer.current = window.setTimeout(() => setFlash(null), 1600);
+    window.setTimeout(() => {
+      document
+        .getElementById(`summary-section-${index}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  };
   return (
     <section className="mt-4">
-      <h1 className="font-serif text-2xl font-bold">知识点总结（基础＋考试写法）</h1>
+      <h1 className="font-sans text-2xl font-bold tracking-tight">
+        知识点总结（基础＋考试写法＋判题避坑）
+      </h1>
       <p className="mt-1 text-sm leading-6 text-[var(--dim)]">
         考试范围内的全部基础，一页看完：{SUMMARY_SECTIONS.length} 节、{totalPoints}{" "}
-        条。有对应套路的节末尾能点进详细讲解，刷题前扫一遍，考前再扫一遍。
+        条，含一节「判题系统避坑」。点目录直达任意一节，或用搜索全局找；有对应套路的节末尾能点进详细讲解。
       </p>
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="搜知识点，比如 map、推导式、lambda、集合、规范"
-        aria-label="搜知识点"
-        className="mt-3 min-h-11 w-full rounded-xl bg-[var(--surface)] px-4 py-2 text-base shadow-sm outline-none ring-[var(--accent)] focus:ring-2"
-      />
+      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 mt-3 bg-[var(--bg)]/95 px-4 py-2 backdrop-blur">
+        <div className="flex gap-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              if (e.target.value.trim() !== "") setCategory("全部");
+            }}
+            placeholder="搜知识点，比如 map、推导式、lambda、集合"
+            aria-label="搜知识点"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-base shadow-sm outline-none ring-[var(--accent)] focus:ring-2"
+          />
+          <button
+            type="button"
+            aria-expanded={tocOpen}
+            onClick={() => setTocOpen((v) => !v)}
+            className={`min-h-11 shrink-0 rounded-xl px-4 py-2 text-sm font-bold shadow-sm ${
+              tocOpen
+                ? "bg-[var(--accent)] text-[var(--on-accent)]"
+                : "border border-[var(--border)] bg-[var(--surface)]"
+            }`}
+          >
+            目录
+          </button>
+        </div>
+        <div
+          className="mt-2 flex gap-1.5 overflow-x-auto pb-1"
+          role="group"
+          aria-label="按分类筛选"
+        >
+          {[
+            { name: "全部", count: SUMMARY_SECTIONS.length },
+            ...SUMMARY_CATEGORIES.map((c) => ({
+              name: c.name as string,
+              count: c.to - c.from,
+            })),
+          ].map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              aria-pressed={category === c.name}
+              onClick={() => setCategory(c.name)}
+              className={`min-h-9 shrink-0 rounded-full px-3 py-1.5 text-sm ${
+                category === c.name
+                  ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]"
+                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--dim)]"
+              }`}
+            >
+              {c.name} {c.count}
+            </button>
+          ))}
+        </div>
+        {tocOpen && (
+          <div className="feedback-in mt-2 max-h-[55vh] overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-lg">
+            {SUMMARY_CATEGORIES.map((c) => (
+              <div key={c.name} className="mb-2 last:mb-0">
+                <p className="px-1 py-1 text-xs font-bold text-[var(--dim)]">
+                  {c.name}（{c.to - c.from} 节）
+                </p>
+                <div className="grid gap-0.5">
+                  {SUMMARY_SECTIONS.slice(c.from, c.to).map((sec, i) => {
+                    const index = c.from + i;
+                    return (
+                      <button
+                        key={sec.title}
+                        type="button"
+                        onClick={() => jumpTo(index)}
+                        className="flex min-h-10 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[var(--surface-alt)]"
+                      >
+                        <span className="w-6 shrink-0 font-mono text-xs text-[var(--dim)]">
+                          {index + 1}
+                        </span>
+                        <span className="min-w-0 flex-1">{sec.title}</span>
+                        <span aria-hidden="true" className="text-[var(--dim)]">›</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
       {sections.length === 0 && (
-        <p className="mt-4 rounded-xl bg-[var(--surface)] px-4 py-6 text-center text-sm text-[var(--dim)] shadow-sm">
+        <p className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-6 text-center text-sm text-[var(--dim)] shadow-sm">
           没搜到「{query}」，换个词试试，比如循环、字典、报错。
         </p>
       )}
-      {sections.map((section) => (
+      {sections.map((section, si) => (
         <div
           key={section.title}
-          className="mt-4 rounded-2xl bg-[var(--surface)] px-4 py-3 shadow-sm"
+          id={`summary-section-${section.index}`}
+          style={{ animationDelay: `${Math.min(si, 10) * 35}ms` }}
+          className={`animate-in mt-4 scroll-mt-40 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-sm ${
+            flash === section.index ? "section-flash" : ""
+          }`}
         >
-          <h2 className="text-base font-bold">{section.title}</h2>
+          <h2 className="flex flex-wrap items-center gap-2 text-base font-bold">
+            <span className="font-mono text-xs font-medium text-[var(--dim)]">
+              {section.index + 1}
+            </span>
+            {section.title}
+            <span className="rounded-full bg-[var(--surface-alt)] px-2 py-0.5 text-xs font-medium text-[var(--dim)]">
+              {section.category}
+            </span>
+          </h2>
           <ul className="mt-2 grid gap-1.5">
             {section.points.map((point, i) => (
               <li key={i} className="flex gap-2 text-sm leading-6">
                 <span
                   aria-hidden="true"
-                  className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--yellow)] ring-1 ring-black/10"
+                  className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
                 />
                 <span>
                   <SummaryText text={point} />
@@ -1010,18 +1196,18 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
             ))}
           </ul>
           {section.patternIds.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
-            {section.patternIds.map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => props.onOpenPattern(id)}
-                className="min-h-9 rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-medium text-[var(--accent)]"
-              >
-                详细讲解：{patternById(id)?.title} ›
-              </button>
-            ))}
-          </div>
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
+              {section.patternIds.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => props.onOpenPattern(id)}
+                  className="min-h-9 rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-medium text-[var(--accent)]"
+                >
+                  详细讲解：{patternById(id)?.title} ›
+                </button>
+              ))}
+            </div>
           )}
         </div>
       ))}
@@ -1029,21 +1215,71 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
   );
 }
 
+const PY_KEYWORDS = new Set([
+  "def", "return", "if", "elif", "else", "for", "while", "in", "not", "and",
+  "or", "import", "from", "class", "try", "except", "finally", "with", "as",
+  "break", "continue", "pass", "lambda", "yield", "global", "True", "False",
+  "None", "is",
+]);
+const PY_BUILTINS = new Set([
+  "print", "input", "int", "float", "str", "len", "list", "dict", "set",
+  "tuple", "range", "sum", "max", "min", "sorted", "abs", "round", "map",
+  "filter", "enumerate", "zip", "type", "eval",
+]);
+
+function highlightLine(line: string, keyPrefix: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const re =
+    /(#[^\n]*)|((?:f|F)?"(?:[^"\\]|\\.)*"|(?:f|F)?'(?:[^'\\]|\\.)*')|\b(\d+(?:\.\d+)?)\b|([A-Za-z_][A-Za-z0-9_]*)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let k = 0;
+  while ((m = re.exec(line)) !== null) {
+    if (m.index > last) nodes.push(line.slice(last, m.index));
+    const [tok, com, str, num, word] = m;
+    const cls = com
+      ? "tok-com"
+      : str
+        ? "tok-str"
+        : num
+          ? "tok-num"
+          : word && PY_KEYWORDS.has(word)
+            ? "tok-kw"
+            : word && PY_BUILTINS.has(word)
+              ? "tok-builtin"
+              : undefined;
+    nodes.push(
+      cls ? (
+        <span key={`${keyPrefix}-${k++}`} className={cls}>
+          {tok}
+        </span>
+      ) : (
+        tok
+      ),
+    );
+    last = m.index + tok.length;
+  }
+  if (last < line.length) nodes.push(line.slice(last));
+  return nodes;
+}
+
 function CodeBlock(props: { code: string; lineNumbers?: boolean }) {
   const lines = props.code.split("\n");
   return (
     <div className="overflow-x-auto rounded-xl bg-[var(--code-bg)] px-4 py-3">
       <pre className="font-mono text-sm leading-6 text-[var(--code-text)]">
-        {props.lineNumbers
-          ? lines.map((line, i) => (
-              <div key={i} className="flex">
-                <span className="w-8 shrink-0 select-none pr-3 text-right text-white/35">
-                  {i + 1}
-                </span>
-                <code className="whitespace-pre">{line || " "}</code>
-              </div>
-            ))
-          : props.code}
+        {lines.map((line, i) => (
+          <div key={i} className="flex">
+            {props.lineNumbers && (
+              <span className="w-8 shrink-0 select-none pr-3 text-right text-white/35">
+                {i + 1}
+              </span>
+            )}
+            <code className="whitespace-pre">
+              {line ? highlightLine(line, `l${i}`) : " "}
+            </code>
+          </div>
+        ))}
       </pre>
     </div>
   );
@@ -1074,7 +1310,7 @@ function PatternView(props: {
       <p className="mt-2 text-sm text-[var(--dim)]">
         套路讲解 · 第 {pattern.level} 关 · {idx + 1} / {PATTERNS.length}
       </p>
-      <h1 className="mt-1 font-serif text-2xl font-bold">{pattern.title}</h1>
+      <h1 className="mt-1 font-sans tracking-tight text-2xl font-bold">{pattern.title}</h1>
       <p className="mt-2 text-base leading-7">{pattern.oneLiner}</p>
       <div className="mt-4">
         {pattern.examCode && (
@@ -1176,7 +1412,7 @@ function WrongBook(props: {
   const [confirmReset, setConfirmReset] = useState(false);
   return (
     <section className="mt-5">
-      <h2 className="font-serif text-xl font-bold">错题本</h2>
+      <h2 className="font-sans tracking-tight text-xl font-bold">错题本</h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
         做错的题自动收进来。重做时换数字、换选项顺序，不背原题答案，做对了就移出。
       </p>
@@ -1300,7 +1536,7 @@ function BasicsCard(props: {
   return (
     <section
       aria-label={`刷前先看：${pattern.title}`}
-      className="mt-4 rounded-2xl bg-[var(--surface)] p-4 shadow-sm ring-2 ring-[var(--yellow)]"
+      className="mt-4 rounded-2xl bg-[var(--surface)] p-4 shadow-sm ring-2 ring-[var(--accent)]"
     >
       <div className="flex items-center gap-2">
         <span className="shrink-0 rounded-full bg-[var(--yellow)] px-2 py-0.5 text-xs font-bold text-[var(--on-yellow)]">
@@ -1399,7 +1635,7 @@ function ProblemView(props: {
           </span>
         )}
       </div>
-      <h1 className="mt-2 font-serif text-2xl font-bold">{p.title}</h1>
+      <h1 className="mt-2 font-sans tracking-tight text-2xl font-bold">{p.title}</h1>
       {pattern && (
         <BasicsCard
           pattern={pattern}
@@ -1500,7 +1736,7 @@ function ChoiceView(props: {
             cls = "bg-[var(--good-bg)] ring-2 ring-[var(--good)]";
           else if (submitted && isSelected && !isAnswer)
             cls = "bg-[var(--bad-bg)] ring-2 ring-[var(--bad)]";
-          else if (isSelected) cls = "bg-[var(--surface-alt)] ring-2 ring-[var(--accent)]";
+          else if (isSelected) cls = "bg-[var(--accent)] text-[var(--on-accent)] ring-2 ring-[var(--accent)]";
           return (
             <button
               key={displayIdx}
@@ -1539,11 +1775,12 @@ function ChoiceView(props: {
         </button>
       ) : (
         <div
-          className={`mt-4 rounded-xl px-4 py-3 ${
-            correct ? "bg-[var(--good-bg)]" : "bg-[var(--bad-bg)]"
+          className={`feedback-in relative mt-4 overflow-hidden rounded-xl px-4 py-3 ${
+            correct ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
         >
+          {correct && <Confetti />}
           <p
             className={`text-base font-bold ${
               correct ? "text-[var(--good)]" : "text-[var(--bad)]"
@@ -1727,11 +1964,12 @@ function ProgramView(props: {
 
       {sampleResult && (
         <div
-          className={`mt-3 rounded-xl px-4 py-3 ${
-            sampleResult.ok ? "bg-[var(--good-bg)]" : "bg-[var(--bad-bg)]"
+          className={`feedback-in relative mt-3 overflow-hidden rounded-xl px-4 py-3 ${
+            sampleResult.ok ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
         >
+          {sampleResult.ok && <Confetti />}
           <p className="text-sm font-bold">
             {sampleResult.ok
               ? "样例通过，可以提交判题了"
@@ -1754,11 +1992,12 @@ function ProgramView(props: {
 
       {judged && results && (
         <div
-          className={`mt-3 rounded-xl px-4 py-3 ${
-            allPass ? "bg-[var(--good-bg)]" : "bg-[var(--bad-bg)]"
+          className={`feedback-in relative mt-3 overflow-hidden rounded-xl px-4 py-3 ${
+            allPass ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
         >
+          {allPass && <Confetti />}
           <p
             className={`text-base font-bold ${
               allPass ? "text-[var(--good)]" : "text-[var(--bad)]"
