@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
 import {
@@ -89,14 +96,11 @@ export function App() {
     const s = status.get(p.id);
     return s && !s.lastCorrect;
   });
-  const attempted = PROBLEMS.filter((p) => status.has(p.id));
   const correctAttempts = attempts.filter((a) => a.correct).length;
   const accuracy =
     attempts.length > 0
       ? Math.round((correctAttempts / attempts.length) * 100)
       : null;
-  const nextProblem =
-    PROBLEMS.find((p) => !status.has(p.id)) ?? wrong[0] ?? null;
 
   const openProblem = (id: string, seed = 0) =>
     setRoute({ type: "problem", id, seed });
@@ -129,7 +133,7 @@ export function App() {
         className="sticky top-0 z-20"
         style={{ height: "env(safe-area-inset-top)" }}
       />
-      <main key={`${tab}-${route.type}`} className="animate-in mx-auto w-full max-w-3xl px-4 pb-32">
+      <main key={`${tab}-${route.type}`} className="animate-in mx-auto w-full max-w-3xl px-3 pb-28 sm:px-4">
         {route.type === "problem" && currentProblem ? (
           <ProblemView
             key={`${currentProblem.id}-${route.seed}`}
@@ -171,29 +175,11 @@ export function App() {
           <>
             {tab !== "summary" && (
             <Hero
-              nextProblem={nextProblem}
               masteredCount={mastered.length}
               total={PROBLEMS.length}
-              attemptedCount={attempted.length}
               accuracy={accuracy}
               wrongCount={wrong.length}
               status={status}
-              loading={progress.isPending}
-              onStart={() => {
-                if (!nextProblem) return;
-                if (status.has(nextProblem.id)) openWrongRedo(nextProblem.id);
-                else openProblem(nextProblem.id);
-              }}
-              onLearnFirst={() => {
-                if (!nextProblem) return;
-                openPattern(
-                  nextProblem.patternId,
-                  nextProblem.id,
-                  status.has(nextProblem.id)
-                    ? Math.floor(Math.random() * 100000) + 1
-                    : 0,
-                );
-              }}
             />
             )}
             {progress.isError && (
@@ -250,9 +236,9 @@ export function App() {
 
       <nav
         aria-label="主导航"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-3 pb-safe"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-2 pb-safe sm:px-3"
       >
-        <div className="glass-nav pointer-events-auto mx-auto mb-3 grid max-w-3xl grid-cols-4 gap-1 p-1.5">
+        <div className="glass-nav pointer-events-auto mx-auto mb-2 grid max-w-3xl grid-cols-4 gap-0.5 p-1">
           {(
             [
               { key: "practice", label: "刷题", icon: "practice" },
@@ -271,7 +257,7 @@ export function App() {
                   setTab(item.key);
                   setRoute({ type: "home" });
                 }}
-                className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1.5 text-[13px] ${
+                className={`relative flex min-h-11 flex-col items-center justify-center gap-0 rounded-full px-1 py-1 text-xs ${
                   active
                     ? "bg-[var(--yellow)] font-bold text-[var(--on-yellow)] shadow-md"
                     : "font-medium text-[var(--dim)]"
@@ -280,7 +266,7 @@ export function App() {
                 <NavIcon name={item.icon} />
                 <span>{item.label}</span>
                 {item.key === "wrong" && wrong.length > 0 && (
-                  <span className="absolute right-3 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">
+                  <span className="absolute right-2 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-bold text-white">
                     {wrong.length}
                   </span>
                 )}
@@ -295,7 +281,7 @@ export function App() {
 
 function NavIcon({ name }: { name: string }) {
   const common = {
-    width: 20, height: 20, viewBox: "0 0 24 24", fill: "none",
+    width: 18, height: 18, viewBox: "0 0 24 24", fill: "none",
     stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const, "aria-hidden": true,
   };
@@ -324,30 +310,65 @@ function Confetti() {
   );
 }
 
-/** 全站展开/收起统一弹簧：展开与收起同一套参数（见 theme.css .expandable）。 */
+/**
+ * 3D 倾斜光影：按住/移动时跟手微倾，镜面高光随指针位置流转，
+ * 松手由 CSS 弹簧阻尼回正。只写 CSS 变量，不拦截点击。
+ */
+function useTiltGlare<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null);
+  const update = (event: ReactPointerEvent<T>) => {
+    const el = ref.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    if (event.pointerType === "touch" && event.buttons === 0) return;
+    const rect = el.getBoundingClientRect();
+    const px = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const py = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+    el.style.setProperty("--tilt-x", `${((0.5 - py) * 10).toFixed(2)}deg`);
+    el.style.setProperty("--tilt-y", `${((px - 0.5) * 10).toFixed(2)}deg`);
+    el.style.setProperty("--glare-x", `${(px * 100).toFixed(1)}%`);
+    el.style.setProperty("--glare-y", `${(py * 100).toFixed(1)}%`);
+    el.style.setProperty("--glare-opacity", "1");
+    el.dataset.tilting = "true";
+  };
+  const reset = () => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.setProperty("--tilt-x", "0deg");
+    el.style.setProperty("--tilt-y", "0deg");
+    el.style.setProperty("--glare-opacity", "0");
+    delete el.dataset.tilting;
+  };
+  return {
+    ref,
+    onPointerDown: update,
+    onPointerMove: update,
+    onPointerUp: reset,
+    onPointerCancel: reset,
+    onPointerLeave: reset,
+  };
+}
+
+/** 全站展开/收起：流体形变 + 统一弹簧手感（见 theme.css .expandable）。 */
 function Expandable(props: { open: boolean; children: ReactNode }) {
   return (
     <div
-      className={`expandable ${props.open ? "open" : ""}`}
+      className={`expandable fluid-morph ${props.open ? "open" : ""}`}
       aria-hidden={!props.open}
     >
-      <div className="expandable-inner">{props.children}</div>
+      <div className="expandable-inner fluid-morph-inner">{props.children}</div>
     </div>
   );
 }
 
 function Hero(props: {
-  nextProblem: Problem | null;
   masteredCount: number;
   total: number;
-  attemptedCount: number;
   accuracy: number | null;
   wrongCount: number;
   status: Map<string, ProblemStatus>;
-  loading: boolean;
-  onStart: () => void;
-  onLearnFirst: () => void;
 }) {
+  const tilt = useTiltGlare<HTMLElement>();
   const pct =
     props.total > 0 ? Math.round((props.masteredCount / props.total) * 100) : 0;
   const levelStats = LEVELS.map((l) => {
@@ -356,42 +377,46 @@ function Hero(props: {
     return { ...l, done, total: all.length };
   });
   return (
-    <section className="card relative mt-4 overflow-hidden p-5">
+    <section
+      {...tilt}
+      className="card tilt-glare relative mt-3 overflow-hidden p-4 sm:p-5"
+      aria-label="刷题数据"
+    >
       {/* 呼吸光：青柠 + 蜜桃两团辉光慢循环 */}
       <span aria-hidden="true" className="hero-glow hero-glow-lime" />
       <span aria-hidden="true" className="hero-glow hero-glow-peach" />
       <span
         aria-hidden="true"
-        className="dot-grid absolute right-5 top-16 h-16 w-24 text-[var(--dim)] opacity-25"
+        className="dot-grid absolute right-4 top-12 h-12 w-20 text-[var(--dim)] opacity-20"
       />
       <div className="relative">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-[var(--yellow)] px-3 py-1 text-xs font-bold text-[var(--on-yellow)]">
-            Python 零基础刷题
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-[var(--yellow)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--on-yellow)]">
+            刷题数据
           </span>
-          <span className="rounded-full bg-[var(--surface-alt)] px-3 py-1 text-xs font-medium text-[var(--dim)]">
+          <span className="rounded-full bg-[var(--surface-alt)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--dim)]">
             9 关 · {props.total} 题 · 42 套路
           </span>
           {props.accuracy !== null && (
-            <span className="rounded-full bg-[var(--good-bg)] px-3 py-1 text-xs font-bold text-[var(--good)]">
+            <span className="rounded-full bg-[var(--good-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--good)]">
               答对率 {props.accuracy}%
             </span>
           )}
           {props.wrongCount > 0 && (
-            <span className="rounded-full bg-[var(--bad-bg)] px-3 py-1 text-xs font-bold text-[var(--bad)]">
+            <span className="rounded-full bg-[var(--bad-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--bad)]">
               {props.wrongCount} 道待攻克
             </span>
           )}
         </div>
-        <div className="mt-4 flex items-end gap-3">
-          <p className="text-[64px] font-extrabold leading-none tracking-tight">
+        <div className="mt-2.5 flex items-end gap-2.5">
+          <p className="text-[48px] font-extrabold leading-none tracking-tight sm:text-[56px]">
             {props.masteredCount}
-            <span className="text-2xl font-bold text-[var(--dim)]">
+            <span className="text-xl font-bold text-[var(--dim)]">
               {" "}
               / {props.total}
             </span>
           </p>
-          <p className="pb-1.5 text-sm text-[var(--dim)]">
+          <p className="pb-1 text-[13px] leading-5 text-[var(--dim)]">
             已做对题目
             <br />
             完成 {pct}%
@@ -399,7 +424,7 @@ function Hero(props: {
         </div>
         {/* 每关细柱图 */}
         <div
-          className="mt-4 grid grid-cols-9 items-end gap-1.5"
+          className="mt-3 grid grid-cols-9 items-end gap-1.5"
           role="img"
           aria-label={levelStats
             .map((l) => `第${l.level}关已做对 ${l.done}/${l.total}`)
@@ -407,7 +432,7 @@ function Hero(props: {
         >
           {levelStats.map((l) => (
             <div key={l.level} className="flex flex-col items-center gap-1">
-              <div className="flex h-12 w-full items-end overflow-hidden rounded-full bg-[var(--surface-alt)]">
+              <div className="flex h-9 w-full items-end overflow-hidden rounded-full bg-[var(--surface-alt)]">
                 <div
                   className={`level-${l.level} w-full rounded-full transition-[height] duration-700`}
                   style={{
@@ -415,14 +440,14 @@ function Hero(props: {
                   }}
                 />
               </div>
-              <span className="font-mono text-[10px] text-[var(--dim)]">
-                {l.level}关
+              <span className="font-mono text-[10px] leading-none text-[var(--dim)]">
+                {l.level}
               </span>
             </div>
           ))}
         </div>
         <div
-          className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--surface-alt)]"
+          className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[var(--surface-alt)]"
           role="progressbar"
           aria-valuenow={pct}
           aria-valuemin={0}
@@ -434,51 +459,6 @@ function Hero(props: {
             style={{ width: `${pct}%` }}
           />
         </div>
-        {props.loading ? (
-          <p className="mt-4 text-base text-[var(--dim)]">正在加载你的进度…</p>
-        ) : props.nextProblem ? (
-          <>
-            <h1 className="mt-4 font-sans text-2xl font-bold leading-snug tracking-tight">
-              {props.attemptedCount === 0 ? "从第一题开始" : "继续刷题"}：
-              {props.nextProblem.title}
-            </h1>
-            <p className="mt-1 text-sm text-[var(--dim)]">
-              第 {props.nextProblem.level} 关 · {props.nextProblem.stage} ·{" "}
-              {props.nextProblem.kind === "choice" ? "选择题" : "程序题"}
-              {" · 相关基础："}
-              {patternById(props.nextProblem.patternId)?.title}
-            </p>
-            <p className="mt-2 text-sm text-[var(--dim)]">
-              先看这道题相关的套路讲解：原理版看懂逻辑，考试版记压缩写法，再回来刷。
-            </p>
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-              <button
-                type="button"
-                onClick={props.onLearnFirst}
-                className="btn-black min-h-12 px-5 py-3 text-base font-bold"
-              >
-                先看基础：
-                {patternById(props.nextProblem.patternId)?.title}
-              </button>
-              <button
-                type="button"
-                onClick={props.onStart}
-                className="card-sm min-h-12 rounded-full px-5 py-3 text-base font-medium"
-              >
-                直接开始这道题
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <h1 className="mt-4 font-sans text-2xl font-bold tracking-tight">
-              全部题目都做对了
-            </h1>
-            <p className="mt-1 text-sm text-[var(--dim)]">
-              可以去「先学基础」复习，或者从题单里挑题再练一遍巩固。
-            </p>
-          </>
-        )}
       </div>
     </section>
   );
@@ -517,10 +497,10 @@ function ProblemRow(props: {
     <button
       type="button"
       onClick={() => props.onOpen(p.id)}
-      className="flex min-w-0 flex-1 items-center gap-3 card-sm px-4 py-3 text-left"
+      className="flex min-w-0 flex-1 items-center gap-2.5 card-sm px-3 py-2.5 text-left"
     >
       <span
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
           p.kind === "choice"
             ? "bg-[var(--surface-alt)] text-[var(--accent)]"
             : "bg-[var(--text)] text-[var(--bg)]"
@@ -530,7 +510,7 @@ function ProblemRow(props: {
         {p.kind === "choice" ? "选" : "</>"}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-base font-medium">{p.title}</span>
+        <span className="block text-[15px] font-medium leading-5">{p.title}</span>
         <span className="block text-xs text-[var(--dim)]">
           {p.stage} · {p.kind === "choice" ? "选择题" : "程序题"} ·{" "}
           {patternById(p.patternId)?.title}
@@ -543,7 +523,7 @@ function ProblemRow(props: {
         type="button"
         onClick={() => props.onOpenPattern?.(p.patternId)}
         aria-label={`先看基础：${patternById(p.patternId)?.title ?? ""}`}
-        className="shrink-0 rounded-[22px] bg-[var(--surface-alt)] px-3 py-2 text-sm font-medium text-[var(--accent)]"
+        className="shrink-0 rounded-[18px] bg-[var(--surface-alt)] px-2.5 py-1.5 text-[13px] font-medium leading-5 text-[var(--accent)]"
       >
         先看
         <br />
@@ -551,6 +531,64 @@ function ProblemRow(props: {
       </button>
     )}
     </div>
+  );
+}
+
+function LevelBentoCard(props: {
+  level: (typeof LEVELS)[number];
+  index: number;
+  done: number;
+  total: number;
+  selected: boolean;
+  onToggle: () => void;
+}) {
+  const tilt = useTiltGlare<HTMLButtonElement>();
+  const l = props.level;
+  const pct = props.total ? Math.round((props.done / props.total) * 100) : 0;
+  return (
+    <button
+      {...tilt}
+      type="button"
+      aria-pressed={props.selected}
+      onClick={props.onToggle}
+      style={{ animationDelay: `${props.index * 45}ms` }}
+      className={`animate-in tilt-glare level-card level-${l.level} relative overflow-hidden p-3 text-left shadow-lg ${
+        l.level === 9 ? "col-span-2 sm:col-span-3" : ""
+      } ${props.selected ? "ring-4 ring-[var(--yellow)]/70" : ""}`}
+    >
+      <span
+        aria-hidden="true"
+        className="dot-grid absolute -right-2 -top-2 h-12 w-16 text-white opacity-25"
+      />
+      <span className="relative flex items-center gap-1.5">
+        <span className="rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-bold">
+          第 {l.level} 关
+        </span>
+        {props.total > 0 && props.done === props.total && (
+          <span className="pop rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-emerald-900">
+            本关完成
+          </span>
+        )}
+        <span className="ml-auto font-mono text-[11px] font-bold">
+          {props.done}/{props.total}
+        </span>
+      </span>
+      <span className="relative mt-1.5 block text-[15px] font-bold leading-snug">
+        {l.title}
+      </span>
+      <span className="level-dim relative mt-0.5 line-clamp-2 block text-xs leading-4">
+        {l.desc}
+      </span>
+      <span className="level-track relative mt-2 block h-1.5 overflow-hidden rounded-full">
+        <span
+          className="level-fill progress-fill block h-full rounded-full"
+          style={{ width: `${pct}%` }}
+        />
+      </span>
+      <span className="level-dim relative mt-1 block text-[11px] leading-4">
+        {props.total} 题 · 已做对 {props.done} · {pct}%
+      </span>
+    </button>
   );
 }
 
@@ -567,68 +605,33 @@ function PracticeList(props: {
       (kind === "all" || p.kind === kind),
   );
   return (
-    <section className="mt-5">
-      <h2 className="font-sans tracking-tight text-xl font-bold">题单</h2>
-      <p className="mt-1 text-sm text-[var(--dim)]">
+    <section className="mt-4">
+      <h2 className="font-sans tracking-tight text-lg font-bold">题单</h2>
+      <p className="mt-0.5 text-[13px] leading-5 text-[var(--dim)]">
         第 1-5 关打地基，第 6-8 关考试写法专项，第 9 关判题实战（严格逐字符判题双档）。每关刷题前先点「刷本关前先看」，原理版＋考试版对照看懂了再做题。
       </p>
       {/* 9 关彩色渐变便当盒：点卡筛选该关，再点取消 */}
-      <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {LEVELS.map((l, li) => {
           const all = PROBLEMS.filter((x) => x.level === l.level);
           const done = all.filter(
             (x) => props.status.get(x.id)?.lastCorrect,
           ).length;
-          const pct = all.length ? Math.round((done / all.length) * 100) : 0;
           const selected = level === l.level;
           return (
-            <button
+            <LevelBentoCard
               key={l.level}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => setLevel(selected ? 0 : l.level)}
-              style={{ animationDelay: `${li * 45}ms` }}
-              className={`animate-in level-card level-${l.level} relative overflow-hidden p-4 text-left shadow-lg ${
-                l.level === 9 ? "col-span-2 sm:col-span-3" : ""
-              } ${selected ? "ring-4 ring-[var(--yellow)]/70" : ""}`}
-            >
-              <span
-                aria-hidden="true"
-                className="dot-grid absolute -right-2 -top-2 h-14 w-20 text-white opacity-25"
-              />
-              <span className="relative flex items-center gap-2">
-                <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-bold">
-                  第 {l.level} 关
-                </span>
-                {all.length > 0 && done === all.length && (
-                  <span className="pop rounded-full bg-white px-2 py-0.5 text-xs font-bold text-emerald-900">
-                    本关完成
-                  </span>
-                )}
-                <span className="ml-auto font-mono text-xs font-bold">
-                  {done}/{all.length}
-                </span>
-              </span>
-              <span className="relative mt-2 block text-base font-bold leading-snug">
-                {l.title}
-              </span>
-              <span className="level-dim relative mt-1 line-clamp-2 block text-xs leading-5">
-                {l.desc}
-              </span>
-              <span className="level-track relative mt-3 block h-1.5 overflow-hidden rounded-full">
-                <span
-                  className="level-fill progress-fill block h-full rounded-full"
-                  style={{ width: `${pct}%` }}
-                />
-              </span>
-              <span className="level-dim relative mt-1.5 block text-xs">
-                {all.length} 题 · 已做对 {done} · {pct}%
-              </span>
-            </button>
+              level={l}
+              index={li}
+              done={done}
+              total={all.length}
+              selected={selected}
+              onToggle={() => setLevel(selected ? 0 : l.level)}
+            />
           );
         })}
       </div>
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="按关卡筛选">
+      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="按关卡筛选">
         <FilterChip label="全部关卡" active={level === 0} onClick={() => setLevel(0)} />
         {LEVELS.map((l) => (
           <FilterChip
@@ -639,7 +642,7 @@ function PracticeList(props: {
           />
         ))}
       </div>
-      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="按题型筛选">
+      <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="按题型筛选">
         <FilterChip label="全部题型" active={kind === "all"} onClick={() => setKind("all")} />
         <FilterChip label="选择题" active={kind === "choice"} onClick={() => setKind("choice")} />
         <FilterChip label="程序题" active={kind === "program"} onClick={() => setKind("program")} />
@@ -651,8 +654,8 @@ function PracticeList(props: {
           (p) => props.status.get(p.id)?.lastCorrect,
         ).length;
         return (
-          <div key={l.level} className="mt-6">
-            <h3 className="flex flex-wrap items-center gap-2 text-base font-bold">
+          <div key={l.level} className="mt-5">
+            <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-bold">
               第 {l.level} 关 · {l.title}
               <span className="text-sm font-normal text-[var(--dim)]">
                 {done}/{items.length} 已做对
@@ -676,7 +679,7 @@ function PracticeList(props: {
               );
             })()}
             <p className="mt-0.5 text-sm text-[var(--dim)]">{l.desc}</p>
-            <div className="mt-3 rounded-[22px] bg-[var(--surface-alt)] px-4 py-3">
+            <div className="mt-2 rounded-[18px] bg-[var(--surface-alt)] px-3 py-2.5">
               <p className="text-sm font-bold">
                 刷本关前先看（{PATTERNS.filter((x) => x.level === l.level).length}{" "}
                 个基础）
@@ -694,7 +697,7 @@ function PracticeList(props: {
                 ))}
               </div>
             </div>
-            <div className="mt-3 grid gap-2">
+            <div className="mt-2 grid gap-1.5">
               {items.map((p, i) => (
                 <ProblemRow
                   key={p.id}
@@ -742,8 +745,8 @@ function PatternList(props: {
   onOpen: (id: string) => void;
 }) {
   return (
-    <section className="mt-5">
-      <h2 className="font-sans tracking-tight text-xl font-bold">套路讲解：原理版＋考试版</h2>
+    <section className="mt-4">
+      <h2 className="font-sans tracking-tight text-lg font-bold">套路讲解：原理版＋考试版</h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
         按依赖顺序排：前五关地基，后三关考试写法专项。每个套路先原理版看懂逻辑，再考试版记压缩写法，最后点下面的题练。
       </p>
@@ -1202,15 +1205,15 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
     }, 60);
   };
   return (
-    <section className="mt-4">
-      <h1 className="font-sans text-2xl font-bold tracking-tight">
+    <section className="mt-3">
+      <h1 className="font-sans text-xl font-bold tracking-tight">
         知识点总结（基础＋考试写法＋判题避坑）
       </h1>
       <p className="mt-1 text-sm leading-6 text-[var(--dim)]">
         考试范围内的全部基础，一页看完：{SUMMARY_SECTIONS.length} 节、{totalPoints}{" "}
         条，含一节「判题系统避坑」。点目录直达任意一节，或用搜索全局找；有对应套路的节末尾能点进详细讲解。
       </p>
-      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-4 mt-3 px-4 py-2 backdrop-blur-md">
+      <div className="sticky top-[env(safe-area-inset-top)] z-10 -mx-3 mt-2 px-3 py-1.5 backdrop-blur-md sm:-mx-4 sm:px-4">
         <div className="flex gap-2">
           <input
             type="search"
@@ -1304,7 +1307,7 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
           key={section.title}
           id={`summary-section-${section.index}`}
           style={{ animationDelay: `${Math.min(si, 10) * 35}ms` }}
-          className={`animate-in card mt-4 scroll-mt-40 px-4 py-3 ${
+          className={`animate-in card mt-3 scroll-mt-36 px-3.5 py-3 ${
             flash === section.index ? "section-flash" : ""
           }`}
         >
@@ -1948,7 +1951,7 @@ function ChoiceView(props: {
         </button>
       ) : (
         <div
-          className={`feedback-in relative mt-4 overflow-hidden rounded-[24px] px-4 py-3 ${
+          className={`feedback-in fluid-feedback relative mt-4 overflow-hidden rounded-[24px] px-4 py-3 ${
             correct ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -2137,7 +2140,7 @@ function ProgramView(props: {
 
       {sampleResult && (
         <div
-          className={`feedback-in relative mt-3 overflow-hidden rounded-[24px] px-4 py-3 ${
+          className={`feedback-in fluid-feedback relative mt-3 overflow-hidden rounded-[24px] px-4 py-3 ${
             sampleResult.ok ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
@@ -2165,7 +2168,7 @@ function ProgramView(props: {
 
       {judged && results && (
         <div
-          className={`feedback-in relative mt-3 overflow-hidden rounded-[24px] px-4 py-3 ${
+          className={`feedback-in fluid-feedback relative mt-3 overflow-hidden rounded-[24px] px-4 py-3 ${
             allPass ? "pop bg-[var(--good-bg)]" : "shake bg-[var(--bad-bg)]"
           }`}
           role="status"
