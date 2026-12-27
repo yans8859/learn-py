@@ -133,7 +133,7 @@ export function App() {
         className="sticky top-0 z-20"
         style={{ height: "env(safe-area-inset-top)" }}
       />
-      <main key={`${tab}-${route.type}`} className="animate-in mx-auto w-full max-w-3xl px-3 pb-28 sm:px-4">
+      <main key={`${tab}-${route.type}`} className="animate-in mx-auto w-full max-w-3xl px-2.5 pb-24 sm:px-3.5">
         {route.type === "problem" && currentProblem ? (
           <ProblemView
             key={`${currentProblem.id}-${route.seed}`}
@@ -238,7 +238,7 @@ export function App() {
         aria-label="主导航"
         className="pointer-events-none fixed inset-x-0 bottom-0 z-10 px-2 pb-safe sm:px-3"
       >
-        <div className="glass-nav pointer-events-auto mx-auto mb-2 grid max-w-3xl grid-cols-4 gap-0.5 p-1">
+        <div className="glass-nav pointer-events-auto mx-auto mb-1.5 grid max-w-3xl grid-cols-4 gap-0.5 p-0.5">
           {(
             [
               { key: "practice", label: "刷题", icon: "practice" },
@@ -257,7 +257,7 @@ export function App() {
                   setTab(item.key);
                   setRoute({ type: "home" });
                 }}
-                className={`relative flex min-h-11 flex-col items-center justify-center gap-0 rounded-full px-1 py-1 text-xs ${
+                className={`relative flex min-h-10 flex-col items-center justify-center gap-0 rounded-full px-1 py-0.5 text-[11px] leading-4 ${
                   active
                     ? "bg-[var(--yellow)] font-bold text-[var(--on-yellow)] shadow-md"
                     : "font-medium text-[var(--dim)]"
@@ -281,7 +281,7 @@ export function App() {
 
 function NavIcon({ name }: { name: string }) {
   const common = {
-    width: 18, height: 18, viewBox: "0 0 24 24", fill: "none",
+    width: 16, height: 16, viewBox: "0 0 24 24", fill: "none",
     stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const,
     strokeLinejoin: "round" as const, "aria-hidden": true,
   };
@@ -379,15 +379,16 @@ function Hero(props: {
   return (
     <section
       {...tilt}
-      className="card tilt-glare relative mt-3 overflow-hidden p-4 sm:p-5"
+      className="card hero-card conic-card tilt-glare relative mt-2 overflow-hidden p-3.5 sm:p-4"
       aria-label="刷题数据"
     >
       {/* 呼吸光：青柠 + 蜜桃两团辉光慢循环 */}
+      <span aria-hidden="true" className="card-backlight" />
       <span aria-hidden="true" className="hero-glow hero-glow-lime" />
       <span aria-hidden="true" className="hero-glow hero-glow-peach" />
       <span
         aria-hidden="true"
-        className="dot-grid absolute right-4 top-12 h-12 w-20 text-[var(--dim)] opacity-20"
+        className="dot-grid absolute right-3.5 top-10 h-10 w-16 text-[var(--dim)] opacity-20"
       />
       <div className="relative">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -408,15 +409,15 @@ function Hero(props: {
             </span>
           )}
         </div>
-        <div className="mt-2.5 flex items-end gap-2.5">
-          <p className="text-[48px] font-extrabold leading-none tracking-tight sm:text-[56px]">
+        <div className="mt-2 flex items-end gap-2">
+          <p className="text-[40px] font-extrabold leading-none tracking-tight sm:text-[47px]">
             {props.masteredCount}
-            <span className="text-xl font-bold text-[var(--dim)]">
+            <span className="text-lg font-bold text-[var(--dim)]">
               {" "}
               / {props.total}
             </span>
           </p>
-          <p className="pb-1 text-[13px] leading-5 text-[var(--dim)]">
+          <p className="pb-0.5 text-xs leading-4 text-[var(--dim)]">
             已做对题目
             <br />
             完成 {pct}%
@@ -424,7 +425,7 @@ function Hero(props: {
         </div>
         {/* 每关细柱图 */}
         <div
-          className="mt-3 grid grid-cols-9 items-end gap-1.5"
+          className="mt-2.5 grid grid-cols-9 items-end gap-1.5"
           role="img"
           aria-label={levelStats
             .map((l) => `第${l.level}关已做对 ${l.done}/${l.total}`)
@@ -432,7 +433,7 @@ function Hero(props: {
         >
           {levelStats.map((l) => (
             <div key={l.level} className="flex flex-col items-center gap-1">
-              <div className="flex h-9 w-full items-end overflow-hidden rounded-full bg-[var(--surface-alt)]">
+              <div className="flex h-7 w-full items-end overflow-hidden rounded-full bg-[var(--surface-alt)]">
                 <div
                   className={`level-${l.level} w-full rounded-full transition-[height] duration-700`}
                   style={{
@@ -447,7 +448,7 @@ function Hero(props: {
           ))}
         </div>
         <div
-          className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-[var(--surface-alt)]"
+          className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-alt)]"
           role="progressbar"
           aria-valuenow={pct}
           aria-valuemin={0}
@@ -497,10 +498,10 @@ function ProblemRow(props: {
     <button
       type="button"
       onClick={() => props.onOpen(p.id)}
-      className="flex min-w-0 flex-1 items-center gap-2.5 card-sm px-3 py-2.5 text-left"
+      className="flex min-w-0 flex-1 items-center gap-2 card-sm px-2.5 py-2 text-left"
     >
       <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-bold ${
           p.kind === "choice"
             ? "bg-[var(--surface-alt)] text-[var(--accent)]"
             : "bg-[var(--text)] text-[var(--bg)]"
@@ -510,8 +511,8 @@ function ProblemRow(props: {
         {p.kind === "choice" ? "选" : "</>"}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-medium leading-5">{p.title}</span>
-        <span className="block text-xs text-[var(--dim)]">
+        <span className="block text-sm font-medium leading-5">{p.title}</span>
+        <span className="block text-[11px] leading-4 text-[var(--dim)]">
           {p.stage} · {p.kind === "choice" ? "选择题" : "程序题"} ·{" "}
           {patternById(p.patternId)?.title}
         </span>
@@ -523,7 +524,7 @@ function ProblemRow(props: {
         type="button"
         onClick={() => props.onOpenPattern?.(p.patternId)}
         aria-label={`先看基础：${patternById(p.patternId)?.title ?? ""}`}
-        className="shrink-0 rounded-[18px] bg-[var(--surface-alt)] px-2.5 py-1.5 text-[13px] font-medium leading-5 text-[var(--accent)]"
+        className="shrink-0 rounded-2xl bg-[var(--surface-alt)] px-2 py-1 text-xs font-medium leading-4 text-[var(--accent)]"
       >
         先看
         <br />
@@ -551,14 +552,19 @@ function LevelBentoCard(props: {
       type="button"
       aria-pressed={props.selected}
       onClick={props.onToggle}
-      style={{ animationDelay: `${props.index * 45}ms` }}
-      className={`animate-in tilt-glare level-card level-${l.level} relative overflow-hidden p-3 text-left shadow-lg ${
+      style={{ animationDelay: `${props.index * 45}ms`, ["--backlight-delay" as string]: `${-props.index * 0.78}s` }}
+      className={`animate-in tilt-glare conic-card level-card level-${l.level} relative overflow-hidden p-2.5 text-left shadow-lg ${
         l.level === 9 ? "col-span-2 sm:col-span-3" : ""
       } ${props.selected ? "ring-4 ring-[var(--yellow)]/70" : ""}`}
     >
       <span
         aria-hidden="true"
-        className="dot-grid absolute -right-2 -top-2 h-12 w-16 text-white opacity-25"
+        className="card-backlight"
+        style={{ animationDelay: "var(--backlight-delay, 0s)" }}
+      />
+      <span
+        aria-hidden="true"
+        className="dot-grid absolute -right-2 -top-2 h-10 w-14 text-white opacity-25"
       />
       <span className="relative flex items-center gap-1.5">
         <span className="rounded-full bg-white/25 px-2 py-0.5 text-[11px] font-bold">
@@ -573,13 +579,13 @@ function LevelBentoCard(props: {
           {props.done}/{props.total}
         </span>
       </span>
-      <span className="relative mt-1.5 block text-[15px] font-bold leading-snug">
+      <span className="relative mt-1 block text-sm font-bold leading-snug">
         {l.title}
       </span>
-      <span className="level-dim relative mt-0.5 line-clamp-2 block text-xs leading-4">
+      <span className="level-dim relative mt-0.5 line-clamp-2 block text-[11px] leading-4">
         {l.desc}
       </span>
-      <span className="level-track relative mt-2 block h-1.5 overflow-hidden rounded-full">
+      <span className="level-track relative mt-1.5 block h-1.5 overflow-hidden rounded-full">
         <span
           className="level-fill progress-fill block h-full rounded-full"
           style={{ width: `${pct}%` }}
@@ -605,13 +611,13 @@ function PracticeList(props: {
       (kind === "all" || p.kind === kind),
   );
   return (
-    <section className="mt-4">
-      <h2 className="font-sans tracking-tight text-lg font-bold">题单</h2>
-      <p className="mt-0.5 text-[13px] leading-5 text-[var(--dim)]">
+    <section className="mt-3">
+      <h2 className="font-sans tracking-tight text-base font-bold">题单</h2>
+      <p className="mt-0.5 text-xs leading-4 text-[var(--dim)]">
         第 1-5 关打地基，第 6-8 关考试写法专项，第 9 关判题实战（严格逐字符判题双档）。每关刷题前先点「刷本关前先看」，原理版＋考试版对照看懂了再做题。
       </p>
       {/* 9 关彩色渐变便当盒：点卡筛选该关，再点取消 */}
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
         {LEVELS.map((l, li) => {
           const all = PROBLEMS.filter((x) => x.level === l.level);
           const done = all.filter(
@@ -631,7 +637,7 @@ function PracticeList(props: {
           );
         })}
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="按关卡筛选">
+      <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="按关卡筛选">
         <FilterChip label="全部关卡" active={level === 0} onClick={() => setLevel(0)} />
         {LEVELS.map((l) => (
           <FilterChip
