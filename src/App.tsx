@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -41,6 +42,22 @@ type Route =
 
 type Tab = "practice" | "patterns" | "summary" | "wrong";
 
+type StyleName = "clear" | "block" | "paper";
+const STYLE_KEY = "learn-py:style:v1";
+const STYLES: { key: StyleName; label: string }[] = [
+  { key: "clear", label: "清爽" },
+  { key: "block", label: "积木" },
+  { key: "paper", label: "纸墨" },
+];
+function loadStyle(): StyleName {
+  try {
+    const v = localStorage.getItem(STYLE_KEY);
+    return v === "block" || v === "paper" ? v : "clear";
+  } catch {
+    return "clear";
+  }
+}
+
 function buildStatus(attempts: Attempt[]): Map<string, ProblemStatus> {
   const map = new Map<string, ProblemStatus>();
   for (const a of attempts) {
@@ -61,6 +78,15 @@ export function App() {
     queryKey: ["progress"],
     queryFn: () => api.getProgress({}),
   });
+  const [style, setStyle] = useState<StyleName>(loadStyle);
+  useEffect(() => {
+    document.documentElement.dataset.style = style;
+    try {
+      localStorage.setItem(STYLE_KEY, style);
+    } catch {
+      /* 本地存储不可用时只在本次会话生效 */
+    }
+  }, [style]);
   const [tab, setTab] = useState<Tab>("practice");
   const [route, setRoute] = useState<Route>({ type: "home" });
   const [saveError, setSaveError] = useState("");
@@ -147,7 +173,7 @@ export function App() {
         className="sticky top-0 z-20"
         style={{ height: "env(safe-area-inset-top)" }}
       />
-      <main key={`${tab}-${route.type}`} className="animate-in mx-auto w-full max-w-3xl px-4 pb-28">
+      <main key={`${tab}-${route.type}`} className="mx-auto w-full max-w-3xl px-4 pb-28">
         {route.type === "problem" && currentProblem ? (
           <ProblemView
             key={`${currentProblem.id}-${route.seed}`}
@@ -189,6 +215,9 @@ export function App() {
           <>
             {tab !== "summary" && (
             <Hero
+              style={style}
+              onStyle={setStyle}
+              showStyle={tab === "practice"}
               masteredCount={mastered.length}
               total={PROBLEMS.length}
               accuracy={accuracy}
@@ -258,7 +287,7 @@ export function App() {
         <div className="glass-nav pointer-events-auto relative mx-auto mb-2 grid max-w-3xl grid-cols-4 gap-0 p-1">
           <span
             aria-hidden="true"
-            className="nav-slider absolute bottom-1 left-1 top-1 rounded-full bg-[var(--accent)]"
+            className="nav-slider selected-pill absolute bottom-1 left-1 top-1 rounded-full"
             style={{
               width: "calc((100% - 8px) / 4)",
               transform: `translateX(${["practice", "patterns", "summary", "wrong"].indexOf(tab) * 100}%)`,
@@ -285,7 +314,7 @@ export function App() {
                 }}
                 className={`relative z-[1] flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-full px-1 py-1 text-xs leading-4 ${
                   active
-                    ? "font-bold text-[var(--on-accent)]"
+                    ? "font-bold text-[var(--on-selected)]"
                     : "font-medium text-[var(--dim)]"
                 }`}
               >
@@ -350,8 +379,8 @@ function Expandable(props: { open: boolean; children: ReactNode }) {
 
 /** 数字滚动：从旧值滚到新值，240ms 内完成，reduced-motion 直接到位。 */
 function NumberTicker({ value }: { value: number }) {
-  const [shown, setShown] = useState(value);
-  const prev = useRef(value);
+  const [shown, setShown] = useState(0);
+  const prev = useRef(0);
   useEffect(() => {
     const from = prev.current;
     prev.current = value;
@@ -373,7 +402,88 @@ function NumberTicker({ value }: { value: number }) {
   return <>{shown}</>;
 }
 
+/**
+ * 胶囊滑块单选：分类 chips / 判题双档 / 风格切换共用。
+ * 滑块实测按钮位置后弹簧平移（240ms），按钮本身透明底。
+ */
+function SlidingChips<T extends string>(props: {
+  options: { key: T; label: string }[];
+  value: T;
+  onChange: (key: T) => void;
+  ariaLabel: string;
+  equal?: boolean;
+  scrollable?: boolean;
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef(new Map<T, HTMLButtonElement>());
+  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const measure = () => {
+    const btn = btnRefs.current.get(props.value);
+    if (!btn) return;
+    const next = { left: btn.offsetLeft, top: btn.offsetTop, width: btn.offsetWidth, height: btn.offsetHeight };
+    setBox((prev) =>
+      prev && prev.left === next.left && prev.top === next.top && prev.width === next.width && prev.height === next.height
+        ? prev
+        : next,
+    );
+    const wrap = wrapRef.current;
+    if (wrap && props.scrollable) {
+      const viewLeft = wrap.scrollLeft;
+      const viewRight = viewLeft + wrap.clientWidth;
+      if (next.left < viewLeft || next.left + next.width > viewRight) {
+        wrap.scrollTo({ left: Math.max(0, next.left - 8), behavior: "smooth" });
+      }
+    }
+  };
+  useLayoutEffect(measure);
+  useEffect(() => {
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  });
+  return (
+    <div
+      ref={wrapRef}
+      role="group"
+      aria-label={props.ariaLabel}
+      className={`relative ${props.scrollable ? "overflow-x-auto pb-1" : ""}`}
+    >
+      <div className={`relative flex flex-wrap gap-2 ${props.scrollable ? "w-max flex-nowrap" : ""}`}>
+        {box && (
+          <span
+            aria-hidden="true"
+            className="capsule-slider selected-pill absolute rounded-full"
+            style={{ left: box.left, top: box.top, width: box.width, height: box.height }}
+          />
+        )}
+        {props.options.map((o) => {
+          const active = props.value === o.key;
+          return (
+            <button
+              key={o.key}
+              ref={(el) => {
+                if (el) btnRefs.current.set(o.key, el);
+                else btnRefs.current.delete(o.key);
+              }}
+              type="button"
+              aria-pressed={active}
+              onClick={() => props.onChange(o.key)}
+              className={`chip-btn relative z-[1] min-h-11 shrink-0 rounded-full px-4 py-2 text-sm ${
+                props.equal ? "flex-1" : ""
+              } ${active ? "is-selected font-bold text-[var(--on-selected)]" : "card-sm text-[var(--dim)]"}`}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Hero(props: {
+  style: StyleName;
+  onStyle: (s: StyleName) => void;
+  showStyle: boolean;
   masteredCount: number;
   total: number;
   accuracy: number | null;
@@ -391,6 +501,11 @@ function Hero(props: {
     weekday: "long",
   });
   const ring = 2 * Math.PI * 34;
+  const [ringPct, setRingPct] = useState(0);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setRingPct(pct));
+    return () => cancelAnimationFrame(id);
+  }, [pct]);
   return (
     <section className="mt-4" aria-label="刷题数据">
       {/* 小字标题 + 日期，不做大 hero */}
@@ -401,6 +516,20 @@ function Hero(props: {
       <p className="mt-1 px-1 text-xs text-[var(--dim)]">
         144 题 · 9 关 · 判题双档
       </p>
+      {props.showStyle && (
+        <div className="mt-3 flex items-center gap-3 px-1">
+          <span className="shrink-0 text-xs font-bold text-[var(--dim)]">风格</span>
+          <div className="min-w-0 flex-1">
+            <SlidingChips
+              ariaLabel="界面风格"
+              options={STYLES}
+              value={props.style}
+              onChange={props.onStyle}
+              equal
+            />
+          </div>
+        </div>
+      )}
       {/* 主卡便当盒：左格大数字 + 进度环，右两小格 */}
       <div className="mt-3 grid grid-cols-2 gap-2">
         <div className="card row-span-2 flex flex-col justify-between p-4">
@@ -412,15 +541,15 @@ function Hero(props: {
                 cx="40" cy="40" r="34" fill="none"
                 stroke="var(--accent)" strokeWidth="7" strokeLinecap="round"
                 strokeDasharray={ring}
-                strokeDashoffset={ring * (1 - pct / 100)}
+                strokeDashoffset={ring * (1 - ringPct / 100)}
                 transform="rotate(-90 40 40)"
-                style={{ transition: "stroke-dashoffset 240ms cubic-bezier(0.22,0.8,0.32,1)" }}
+                className="ring-fill"
               />
               <text x="40" y="45" textAnchor="middle" fontSize="15" fontWeight="700" fill="var(--text)">
                 {pct}%
               </text>
             </svg>
-            <p className="text-[28px] font-extrabold leading-none tracking-tight">
+            <p className="reward-num text-[28px] font-extrabold leading-none tracking-tight">
               <NumberTicker value={props.masteredCount} />
               <span className="text-sm font-medium text-[var(--dim)]">
                 {" "}/ {props.total}
@@ -499,7 +628,7 @@ function ProblemRow(props: {
 }) {
   const p = props.problem;
   return (
-    <div className="animate-in flex items-stretch gap-2" style={{ animationDelay: `${Math.min(props.index ?? 0, 6) * 30}ms` }}>
+    <div className="flex items-stretch gap-2" data-index={props.index ?? 0}>
     <button
       type="button"
       onClick={() => props.onOpen(p.id)}
@@ -562,7 +691,8 @@ function LevelBentoCard(props: {
       type="button"
       aria-pressed={props.selected}
       onClick={props.onToggle}
-      className={`card text-left ${props.current ? "col-span-2 p-4" : "p-3"} ${
+      style={{ animationDelay: `${props.index * 35}ms` }}
+      className={`level-in card text-left ${props.current ? "col-span-2 p-4" : "p-3"} ${
         props.selected ? "outline-2 outline-[var(--accent)]" : ""
       }`}
     >
@@ -653,21 +783,28 @@ function PracticeList(props: {
           );
         })}
       </div>
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="按关卡筛选">
-        <FilterChip label="全部关卡" active={level === 0} onClick={() => setLevel(0)} />
-        {LEVELS.map((l) => (
-          <FilterChip
-            key={l.level}
-            label={`第${l.level}关`}
-            active={level === l.level}
-            onClick={() => setLevel(l.level)}
-          />
-        ))}
+      <div className="mt-4">
+        <SlidingChips
+          ariaLabel="按关卡筛选"
+          options={[
+            { key: "0", label: "全部关卡" },
+            ...LEVELS.map((l) => ({ key: String(l.level), label: `第${l.level}关` })),
+          ]}
+          value={String(level)}
+          onChange={(k) => setLevel(Number(k))}
+        />
       </div>
-      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="按题型筛选">
-        <FilterChip label="全部题型" active={kind === "all"} onClick={() => setKind("all")} />
-        <FilterChip label="选择题" active={kind === "choice"} onClick={() => setKind("choice")} />
-        <FilterChip label="程序题" active={kind === "program"} onClick={() => setKind("program")} />
+      <div className="mt-2">
+        <SlidingChips
+          ariaLabel="按题型筛选"
+          options={[
+            { key: "all", label: "全部题型" },
+            { key: "choice", label: "选择题" },
+            { key: "program", label: "程序题" },
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
       </div>
       {LEVELS.filter((l) => level === 0 || l.level === level).map((l) => {
         const items = filtered.filter((p) => p.level === l.level);
@@ -701,7 +838,7 @@ function PracticeList(props: {
               );
             })()}
             <p className="mt-1 text-xs text-[var(--dim)]">{l.desc}</p>
-            <div className="card mt-3 px-4 py-3">
+            <div className="info-panel mt-3 px-1 py-3">
               <p className="text-sm font-bold">
                 刷本关前先看（{PATTERNS.filter((x) => x.level === l.level).length}{" "}
                 个基础）
@@ -712,7 +849,7 @@ function PracticeList(props: {
                     key={x.id}
                     type="button"
                     onClick={() => props.onOpenPattern(x.id)}
-                    className="min-h-9 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--accent)]"
+                    className="chip-btn card-sm min-h-11 rounded-full px-4 py-2 text-xs font-medium text-[var(--accent)]"
                   >
                     {x.title} ›
                   </button>
@@ -738,27 +875,6 @@ function PracticeList(props: {
         <p className="mt-6 text-sm text-[var(--dim)]">这个筛选下没有题目。</p>
       )}
     </section>
-  );
-}
-
-function FilterChip(props: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={props.active}
-      onClick={props.onClick}
-      className={`min-h-9 rounded-full px-3 py-1 text-xs ${
-        props.active
-          ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]"
-          : "card-sm text-[var(--dim)]"
-      }`}
-    >
-      {props.label}
-    </button>
   );
 }
 
@@ -790,8 +906,8 @@ function PatternList(props: {
                     key={pattern.id}
                     type="button"
                     onClick={() => props.onOpen(pattern.id)}
-                    style={{ animationDelay: `${Math.min(pi, 12) * 35}ms` }}
-                    className="animate-in card-sm px-4 py-3 text-left"
+                    data-index={pi}
+                    className="card-sm px-4 py-3 text-left"
                   >
                     <span className="block text-base font-bold">
                       {pattern.title}
@@ -1252,44 +1368,30 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
             type="button"
             aria-expanded={tocOpen}
             onClick={() => setTocOpen((v) => !v)}
-            className={`min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
-              tocOpen
-                ? "bg-[var(--accent)] text-[var(--on-accent)]"
-                : "card-sm"
+            className={`chip-btn min-h-11 shrink-0 rounded-full px-4 py-2 text-sm font-bold ${
+              tocOpen ? "is-selected selected-pill" : "card-sm"
             }`}
           >
             目录
           </button>
         </div>
-        <div
-          className="mt-2 flex gap-2 overflow-x-auto pb-1"
-          role="group"
-          aria-label="按分类筛选"
-        >
-          {[
-            { name: "全部", count: SUMMARY_SECTIONS.length },
-            ...SUMMARY_CATEGORIES.map((c) => ({
-              name: c.name as string,
-              count: c.to - c.from,
-            })),
-          ].map((c) => (
-            <button
-              key={c.name}
-              type="button"
-              aria-pressed={category === c.name}
-              onClick={() => setCategory(c.name)}
-              className={`min-h-9 shrink-0 rounded-full px-3 py-1 text-xs ${
-                category === c.name
-                  ? "bg-[var(--accent)] font-bold text-[var(--on-accent)]"
-                  : "card-sm text-[var(--dim)]"
-              }`}
-            >
-              {c.name} {c.count}
-            </button>
-          ))}
+        <div className="mt-2">
+          <SlidingChips
+            ariaLabel="按分类筛选"
+            scrollable
+            options={[
+              { key: "全部", label: `全部 ${SUMMARY_SECTIONS.length}` },
+              ...SUMMARY_CATEGORIES.map((c) => ({
+                key: c.name as string,
+                label: `${c.name} ${c.to - c.from}`,
+              })),
+            ]}
+            value={category}
+            onChange={setCategory}
+          />
         </div>
         <Expandable open={tocOpen}>
-          <div className="card mt-2 max-h-[55vh] overflow-y-auto p-4">
+          <div className="info-panel mt-2 max-h-[55vh] overflow-y-auto bg-[var(--bg)] px-1 py-3">
             {SUMMARY_CATEGORIES.map((c) => (
               <div key={c.name} className="mb-4 last:mb-0">
                 <p className="px-1 py-1 text-xs font-bold text-[var(--dim)]">
@@ -1328,8 +1430,8 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
         <div
           key={section.title}
           id={`summary-section-${section.index}`}
-          style={{ animationDelay: `${Math.min(si, 6) * 30}ms` }}
-          className={`animate-in card mt-3 scroll-mt-40 px-4 py-4 ${
+          data-index={si}
+          className={`info-panel mt-3 scroll-mt-40 px-1 py-4 ${
             flash === section.index ? "section-flash" : ""
           }`}
         >
@@ -1362,7 +1464,7 @@ function SummaryView(props: { onOpenPattern: (id: string) => void }) {
                   key={id}
                   type="button"
                   onClick={() => props.onOpenPattern(id)}
-                  className="min-h-9 rounded-full border border-[var(--border)] px-3 py-1 text-xs font-medium text-[var(--accent)]"
+                  className="chip-btn card-sm min-h-11 rounded-full px-4 py-2 text-xs font-medium text-[var(--accent)]"
                 >
                   详细讲解：{patternById(id)?.title} ›
                 </button>
@@ -1463,7 +1565,7 @@ function PatternView(props: {
       <button
         type="button"
         onClick={props.onBack}
-        className="min-h-9 text-sm font-medium text-[var(--accent)]"
+        className="min-h-11 text-sm font-medium text-[var(--accent)]"
       >
         {props.returnProblem ? "← 回去做题" : "← 返回"}
       </button>
@@ -1516,7 +1618,7 @@ function PatternView(props: {
         <button
           type="button"
           onClick={props.onBack}
-          className="mt-5 min-h-12 w-full btn-black px-5 py-3 text-base font-bold text-[var(--on-accent)]"
+          className="mt-5 min-h-12 w-full btn-black px-5 py-3 text-base font-bold"
         >
           看懂了，回去做这道题：{props.returnProblem.title}
         </button>
@@ -1591,7 +1693,7 @@ function WrongBook(props: {
           {props.wrong.map((p) => {
             const s = props.status.get(p.id);
             return (
-              <div key={p.id} className="card-sm px-4 py-3">
+              <div key={p.id} className="info-panel px-1 py-3">
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 text-base font-medium">
                     {p.title}
@@ -1745,7 +1847,7 @@ function BasicsCard(props: {
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
-          className="min-h-9 shrink-0 rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-medium text-[var(--accent)]"
+          className="min-h-11 shrink-0 rounded-full bg-[var(--surface-alt)] px-3 py-1.5 text-sm font-medium text-[var(--accent)]"
         >
           {expanded ? "收起，开始做题" : "展开看基础"}
         </button>
@@ -1760,7 +1862,7 @@ function BasicsCard(props: {
             type="button"
             aria-expanded={showSteps}
             onClick={() => setShowSteps(!showSteps)}
-            className="mt-3 min-h-9 text-sm font-medium text-[var(--accent)]"
+            className="mt-3 min-h-11 text-sm font-medium text-[var(--accent)]"
           >
             {showSteps ? "收起逐步讲解" : `看具体数字怎么走：${pattern.example}`}
           </button>
@@ -1788,7 +1890,7 @@ function BasicsCard(props: {
           <button
             type="button"
             onClick={props.onOpenPattern}
-            className="mt-3 min-h-9 text-sm font-medium text-[var(--accent)]"
+            className="mt-3 min-h-11 text-sm font-medium text-[var(--accent)]"
           >
             打开完整基础讲解，看完能直接回来做这道题 ›
           </button>
@@ -1818,7 +1920,7 @@ function ProblemView(props: {
       <button
         type="button"
         onClick={props.onBack}
-        className="min-h-9 text-sm font-medium text-[var(--accent)]"
+        className="min-h-11 text-sm font-medium text-[var(--accent)]"
       >
         ← 返回题单
       </button>
@@ -1931,10 +2033,10 @@ function ChoiceView(props: {
           const isAnswer = optionIdx === p.answer;
           let cls = "card-sm";
           if (submitted && isAnswer)
-            cls = "bg-[var(--good-bg)] ring-2 ring-[var(--good)]";
+            cls = "is-selected bg-[var(--good-bg)] ring-2 ring-[var(--good)]";
           else if (submitted && isSelected && !isAnswer)
             cls = "bg-[var(--bad-bg)] ring-2 ring-[var(--bad)]";
-          else if (isSelected) cls = "bg-[var(--accent)] text-[var(--on-accent)]";
+          else if (isSelected) cls = "is-selected selected-pill";
           return (
             <button
               key={displayIdx}
@@ -1943,7 +2045,7 @@ function ChoiceView(props: {
               aria-checked={isSelected}
               disabled={submitted}
               onClick={() => setSelected(displayIdx)}
-              className={`flex min-h-12 items-center gap-3 rounded-[20px] px-4 py-3 text-left text-base ${cls}`}
+              className={`option-btn flex min-h-12 items-center gap-3 rounded-[var(--radius)] px-4 py-3 text-left text-base ${cls}`}
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--surface-alt)] font-mono text-sm font-bold">
                 {"ABCD"[displayIdx]}
@@ -2063,6 +2165,7 @@ function ProgramView(props: {
   const [judgeMode, setJudgeMode] = useState<"learn" | "blind">("learn");
   const [judged, setJudged] = useState(false);
   const [sampleResult, setSampleResult] = useState<JudgeResult | null>(null);
+  const [runCount, setRunCount] = useState(0);
 
   const runOne = (input: string, expected: string): JudgeResult => {
     const r = runPython(code, input);
@@ -2093,23 +2196,17 @@ function ProgramView(props: {
     <div className="mt-3">
       <p className="text-base leading-7">{p.prompt}</p>
       {p.strict && (
-        <div className="mt-3 flex gap-2" role="group" aria-label="判题模式">
-          <button
-            type="button"
-            aria-pressed={judgeMode === "learn"}
-            onClick={() => setJudgeMode("learn")}
-            className={`min-h-11 flex-1 rounded-full px-3 py-2 text-sm ${judgeMode === "learn" ? "btn-black font-bold" : "card-sm"}`}
-          >
-            学习档（看差异）
-          </button>
-          <button
-            type="button"
-            aria-pressed={judgeMode === "blind"}
-            onClick={() => setJudgeMode("blind")}
-            className={`min-h-11 flex-1 rounded-full px-3 py-2 text-sm ${judgeMode === "blind" ? "btn-black font-bold" : "card-sm"}`}
-          >
-            模拟档（盲判，只报对错）
-          </button>
+        <div className="mt-3">
+          <SlidingChips
+            ariaLabel="判题模式"
+            equal
+            options={[
+              { key: "learn", label: "学习档（看差异）" },
+              { key: "blind", label: "模拟档（盲判，只报对错）" },
+            ]}
+            value={judgeMode}
+            onChange={setJudgeMode}
+          />
         </div>
       )}
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -2133,6 +2230,7 @@ function ProgramView(props: {
         <button
           type="button"
           onClick={() => {
+            setRunCount((n) => n + 1);
             setSampleResult(runOne(sampleInput, sampleOutput));
             setResults(null);
             setJudged(false);
@@ -2144,6 +2242,7 @@ function ProgramView(props: {
         <button
           type="button"
           onClick={() => {
+            setRunCount((n) => n + 1);
             const judgedResults = tests.map((t) => runOne(t.input, t.output));
             setResults(judgedResults);
             setSampleResult(null);
@@ -2154,7 +2253,7 @@ function ProgramView(props: {
               viewedSolution,
             );
           }}
-          className="min-h-12 flex-[2] btn-black px-4 py-3 text-base font-bold text-[var(--on-accent)]"
+          className="min-h-12 flex-[2] btn-black px-4 py-3 text-base font-bold"
         >
           提交判题（{tests.length} 组测试）
         </button>
@@ -2167,7 +2266,7 @@ function ProgramView(props: {
           }`}
           role="status"
         >
-          {sampleResult.ok && <Confetti />}
+          {sampleResult.ok && <Confetti key={runCount} />}
           <p className="text-sm font-bold">
             {sampleResult.ok
               ? "样例通过，可以提交判题了"
@@ -2195,7 +2294,7 @@ function ProgramView(props: {
           }`}
           role="status"
         >
-          {allPass && <Confetti />}
+          {allPass && <Confetti key={runCount} />}
           <p
             className={`text-base font-bold ${
               allPass ? "text-[var(--good)]" : "text-[var(--bad)]"
@@ -2468,7 +2567,7 @@ function CodeEditor(props: { code: string; onChange: (code: string) => void }) {
             type="button"
             aria-label={`插入${s.label}`}
             onClick={() => insertAtCursor(s.insert)}
-            className="card-sm min-h-9 min-w-9 rounded-full px-2 py-1 font-mono text-sm"
+            className="card-sm min-h-11 min-w-11 rounded-full px-2 py-1 font-mono text-sm"
           >
             {s.label}
           </button>
