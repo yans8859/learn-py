@@ -573,7 +573,6 @@ function Hero(props: {
             <p className="mt-0.5 text-xs text-[var(--dim)]">连续刷题</p>
           </div>
         </div>
-        <p className="mt-3 text-center text-xs text-[var(--dim)]">9 关 · 判题双档</p>
       </div>
       {/* 一屏唯一实心大色块 */}
       <button

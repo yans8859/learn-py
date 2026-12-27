@@ -32,13 +32,13 @@
   --text-3xl: 24px;
   --text-3xl--line-height: 32px;
 
-  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
-    "Source Han Sans SC", system-ui, sans-serif;
-  --font-serif: -apple-system, BlinkMacSystemFont, "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas,
-    "Liberation Mono", monospace;
+  /* 显式指定真实黑体名优先，不写系统通用字体名：
+     部分安卓机系统默认字体是手写体，通用名会吃到设备默认手写字体。 */
+  --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+  --font-serif: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    "Noto Sans SC", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+  --font-mono: "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
 }
 
 /* ---------- 清爽（默认） ---------- */
@@ -243,11 +243,21 @@
   input:not([type="checkbox"], [type="radio"]) {
     min-height: 44px;
   }
+  html,
   body {
     font-family: var(--font-sans);
+  }
+  body {
     background: var(--bg);
     color: var(--text);
     transition: background-color 0.3s ease, color 0.3s ease;
+  }
+  /* 按钮/输入框不吃设备默认字体，跟着正文黑体走 */
+  button,
+  input,
+  textarea,
+  select {
+    font-family: inherit;
   }
   button, [role="button"] {
     transition:
