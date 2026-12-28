@@ -49,6 +49,9 @@ async function prepare() {
       });
   return pack;
 }
+// 记住已确认的 Python 版本：每次运行/判题后为隔离会销毁重建 Worker，
+// 重建几秒里显示「Python x · 准备中」，不再退回「正在加载」像卡死。
+let knownVersion;
 export function session(onState = () => {}) {
   let worker,
     closing = false,
@@ -64,7 +67,7 @@ export function session(onState = () => {}) {
     pending = undefined;
   }
   const ready = new Promise((resolve, reject) => {
-    onState('正在加载');
+    onState(knownVersion ? 'Python ' + knownVersion + ' · 准备中' : '正在加载');
     pending = { reject };
     timer = setTimeout(() => stop('加载超时，请关闭其他占用内存的页面后重试。'), 38000);
     prepare()
@@ -77,6 +80,7 @@ export function session(onState = () => {}) {
           if (data.ready) {
             clearTimeout(timer);
             version = data.ready;
+            knownVersion = version;
             pending = undefined;
             onState('Python ' + version);
             resolve(version);

@@ -240,7 +240,7 @@ export function Editor({ initial, value, onChange, onRun, full, toggleFull, stat
       </div>
       <footer>
         <span>
-          <i className={state.startsWith('Python') ? 'led' : ''} />
+          <i className={state.startsWith('Python') && !state.includes('准备中') ? 'led' : ''} />
           {state}
         </span>
         <span>
