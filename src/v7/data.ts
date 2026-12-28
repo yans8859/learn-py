@@ -1222,6 +1222,124 @@ for (const pattern of PATTERNS) {
   }
 }
 
+// 知识点核对补篇（2026-12-28）：eval 题和列表增删题原来挂的文章没讲到，
+// 新增两篇并插回对应关卡位置，知识点 42 → 44 篇。
+PATTERNS.splice(PATTERNS.findIndex((p) => p.id === 'io-basics') + 1, 0, {
+  id: 'type-eval',
+  level: 1,
+  title: '类型转换与 eval()',
+  oneLiner:
+    'int() 把字符串转成整数，float() 转小数，str() 转字符串；eval() 把字符串当表达式算，eval("3 + 4") 得整数 7。',
+  code: `print(eval("3 + 4"))   # 7，整数，不是字符串 "7"
+print(int("3") + 4)    # 7，先转再加
+print("3" + "4")       # "34"，字符串拼接
+print(float("3.5") + 1)  # 4.5
+print(str(7) + "!")    # "7!"，数字转字符串再拼`,
+  example: 'print(eval("3 + 4")) 输出什么？',
+  steps: [
+    'eval 拿到字符串 "3 + 4"，把它当 Python 表达式算一遍，3 + 4 的结果是整数 7，所以打印 7，不是原样打印 "3 + 4"，也不是字符串 "7"。',
+    'int("3") 只做一件事：把数字字符串转成整数 3。eval("3") 也得 3，但 eval 还能算式子，int("3 + 4") 会直接报错。',
+    '读输入只读整数时用 int(input())，不要用 eval(input())：eval 会把输入当代码执行，别人输入什么就运行什么，不安全，判题也不需要。',
+    '转换方向看目标：要算数转 int/float，要拼接或格式化输出转 str。int(3.9) 是截掉小数得 3，不是四舍五入。',
+  ],
+  pitfall:
+    'eval 的结果类型看表达式：eval("3 + 4") 是整数 7，eval("[1, 2]") 是列表。还有 int("3.5") 报错，小数字符串要先 float()。',
+});
+PATTERNS.splice(PATTERNS.findIndex((p) => p.id === 'index-traverse') + 1, 0, {
+  id: 'list-mutate',
+  level: 3,
+  title: '列表增删：append / extend / insert / pop',
+  oneLiner:
+    'append 往尾巴加一个，extend 把另一个列表逐个并进来，insert 在指定下标插入，pop 取走并返回一个。',
+  code: `a = [1, 2]
+a.append(3)       # [1, 2, 3]，加一个
+a.append([4, 5])  # [1, 2, 3, [4, 5]]，整个列表算一个元素
+b = [1, 2]
+b.extend([3, 4])  # [1, 2, 3, 4]，逐个并进来
+b.insert(1, 9)    # [1, 9, 2, 3, 4]，插到下标 1 处
+x = b.pop()       # x 是 4，b 变 [1, 9, 2, 3]
+y = b.pop(0)      # y 是 1，b 变 [9, 2, 3]`,
+  example: 'a = [0]，a.append([1, 2]) 后 len(a) 是几？',
+  steps: [
+    'append 只加一个元素：append([1, 2]) 是把整个列表当一个元素塞进去，a 变成 [0, [1, 2]]，len(a) 是 2 不是 3。想逐个并进来用 extend。',
+    'insert(下标, 值) 把值插到那个位置，原来那位和后面的整体往后挪一位。insert(1, 2) 就是把 2 插到下标 1 处。',
+    'pop() 取走最后一个并把值交回来，pop(0) 取走第一个。pop 是少数有返回值的列表方法，append/extend/insert 都返回 None。',
+    '删指定值用 remove(值)，只删第一个；按下标删用 pop(下标) 或 del a[下标]。',
+  ],
+  pitfall:
+    'print(a.append(3)) 打印 None，因为 append 只干活不交货。还有 append 和 extend 别混：append([1, 2]) 长度只加 1，extend([1, 2]) 长度加 2。',
+});
+
+// 知识点核对补讲解（2026-12-28）：16 篇文章补上所挂题考到的子内容。
+const PATTERN_SUPPLEMENTS: Record<string, string[]> = {
+  'io-basics': [
+    '变量名规则：字母或下划线开头，后面可以跟字母、数字、下划线；不能数字开头，不能用 if、for、class 这类关键字，大小写敏感（Score 和 score 是两个变量）。',
+  ],
+  branch: [
+    'and/or 短路：and 左边为假，右边根本不算，结果直接为假；or 左边为真，右边不算。所以 or 常给空字符串兜底：s or "默认" 在 s 为空时取后面那个。',
+    'elif 必须带条件，else 不带条件且只能放最底下、只能有一个。写成 elif: 或 else 条件: 都是语法错误。',
+    '边界包含看符号：60 分及以上及格写 score >= 60，写成 > 60 会把正好 60 分判成未及格。测分支记得试边界值本身。',
+  ],
+  'for-range': [
+    '倒着数用负步长：range(n, 0, -1) 依次给 n、n-1、…、1，右边 0 取不到，正好停在 1。n 小于等于 0 时这个 range 是空的，一次都不进。',
+    'range 的步长也能是负数：range(7, 1, -2) 给 7、5、3，到 1 就停（终点取不到），和切片的左闭右开一个规矩。',
+  ],
+  'while-break': [
+    'continue 只跳过这一轮剩下的语句，直接进下一轮判断；break 是整个循环立刻结束。填空题问「跳过本轮」就是 continue。',
+  ],
+  'split-int': [
+    'split() 不带参数按任意空白切并去掉空串；split(",") 按逗号切，连续逗号会切出空字符串。切完还是字符串列表，要算数再逐个 int。',
+  ],
+  'index-traverse': [
+    '序列类型指有序、能用下标和切片的：列表、元组、字符串都是；集合和字典不是序列，没有下标。',
+  ],
+  reverse: [
+    '逆序拼接：原串加逆序就是 s + s[::-1]，中间字符重复两次。通行码可能有前导零，必须按字符串读，不能 int 转换。',
+  ],
+  'filter-chars': [
+    'isdigit() 判断字符是不是数字：c.isdigit() 对 "2" 返回 True。拼写别写成 indigit，方法名拼错整题崩。',
+  ],
+  'dict-count': [
+    '重复键再赋值是更新不是新增：d["a"] = 1 后再 d["a"] = 2，字典里还是一个键，len 不变，值变成 2。',
+  ],
+  function: [
+    '形参是定义时括号里的名字，实参是调用时传进去的值；形参可以带默认值，调用时不给就用默认值。',
+    '函数里改列表参数（append）会影响外面的列表，因为传的是同一个对象；但给参数重新赋值 a = [0] 只改局部指向，外面不变。',
+  ],
+  errors: [
+    'AttributeError 多半是方法名拼错：字符串没有 endwith 这个方法，正确拼写 endswith。看到它先查方法名拼写。',
+  ],
+  'map-filter': [
+    'map/filter 是迭代器，只能取一遍：取完再取是空的。要重复使用先 list() 装成列表，或者重新 map 一次。',
+  ],
+  builtins: [
+    'max 带 key 比的是 key 算出的值，返回的还是原元素：max(words, key=len) 返回最长的词本身，不是长度。',
+    '列表删指定值用 remove(值)，删第一个匹配的；值不存在会报错。集合删元素不报错用 discard。',
+  ],
+  'slice-adv': [
+    '切片步长为负时从后往前取：s[::-1] 反转，s[3:1:-1] 取下标 3、2。步长为正时 s[3:1] 是空的。',
+  ],
+  'set-ops': [
+    '^ 是对称差：只在一边有的元素，s1 ^ s2 等于 (s1 | s2) - (s1 & s2)，两边都有的反而去掉。',
+    '集合加元素用 add(值)，重复加不报错、也不重复存；删元素 remove 不存在报错，discard 不存在也不报错，要容错用 discard。',
+  ],
+  'str-methods': [
+    'isalpha() 判断是不是全字母，isdigit() 判断是不是全数字，isalnum() 是字母或数字。空字符串这三个都返回 False。',
+    'startswith/endswith 判断开头结尾，可以传元组表示多个候选：w.endswith(("s", "x", "z"))。拼写是 endswith，别漏 s。',
+    '字符串不可变：s[0] = "A" 报错。想改只能拼新串：s = "A" + s[1:]，或者 replace 后接住返回值。',
+  ],
+  'enumerate-zip': [
+    '对应位置相乘再求和（点积）：zip(a, b) 配对后逐对相乘累加，考试版 sum(x * y for x, y in zip(a, b))。',
+  ],
+  'func-adv': [
+    '拆包个数对不上报错：a, b = [1, 2, 3] 是 ValueError；星号收集 a, *b = [1, 2, 3] 让 b 收走剩下的 [2, 3]。',
+  ],
+};
+for (const pattern of PATTERNS) {
+  const extra = PATTERN_SUPPLEMENTS[pattern.id];
+  if (extra) pattern.steps.push(...extra);
+}
+
 // ---------- problems ----------
 
 export interface TestCase {

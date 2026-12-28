@@ -88,7 +88,7 @@ export const SUMMARY_SECTIONS: SummarySection[] = [
       '两种遍历：`for x in nums` 直接取值；`for i in range(len(nums))` 取下标，要改元素或看相邻两个时用下标',
       '二维列表：外层过每一行，内层过行里每个数；内层 print 带 `end=" "`，外层结束补空 print 换行',
     ],
-    patternIds: ['split-int', 'index-traverse', 'sort-sorted', 'matrix'],
+    patternIds: ['split-int', 'index-traverse', 'list-mutate', 'sort-sorted', 'matrix'],
   },
   {
     title: '字典计数',
@@ -116,7 +116,7 @@ export const SUMMARY_SECTIONS: SummarySection[] = [
       '整数除法结果类型：`7 / 2` 是 3.5，`7 // 2` 是 3，`7 % 2` 是 1',
       '字符串加数字会报错，先转换再算',
     ],
-    patternIds: ['io-basics', 'index-traverse'],
+    patternIds: ['type-eval', 'io-basics', 'index-traverse'],
   },
   {
     title: '高频题骨架',

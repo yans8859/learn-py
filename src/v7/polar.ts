@@ -55,8 +55,28 @@ const prompts: Record<string, string> = {
   'm9-split': "用英文逗号从左向右拆分字符串，限切一次。填写 s.____(',', 1) 中的方法名。",
   'm9-isdigit': '填写 c.____() 的方法名。它对字符 2 和上标 ² 返回 True，对 Ⅲ 返回 False。',
 };
+// 知识点挂载核对（2026-12-28）：这 12 道题原来挂的文章没讲到它的考点，改挂到对的文章。
+const REMAP: Record<string, string> = {
+  'c-eval': 'type-eval',
+  'b6-1': 'branch',
+  'p-countdown': 'for-range',
+  'm6-2': 'while-break',
+  'q6-2': 'slice-adv',
+  'ice-p3': 'reverse',
+  'c-len-append': 'list-mutate',
+  'c-list-pop': 'list-mutate',
+  'c-list-extend': 'list-mutate',
+  'ice-q3': 'list-mutate',
+  'c9-insert': 'list-mutate',
+  'm9-insert': 'list-mutate',
+};
 export function refine(p: Problem): Problem {
-  const q = { ...p, title: titles[p.id] || p.title, prompt: prompts[p.id] || p.prompt };
+  const q = {
+    ...p,
+    patternId: REMAP[p.id] || p.patternId,
+    title: titles[p.id] || p.title,
+    prompt: prompts[p.id] || p.prompt,
+  };
   if (q.kind === 'choice' && q.id === 'c-io-int') q.options = ['123', '15', '抛出 TypeError', '12'];
   if (q.kind === 'choice' && q.id === 'c-args-scope') {
     q.prompt = '两次 print 的结果分别是什么？';
