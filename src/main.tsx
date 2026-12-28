@@ -1,21 +1,11 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import { App } from "./v7/V7App";
+import "./v7/v7.css";
 import "./fonts.css";
-import "./theme.css";
 
-const queryClient = new QueryClient();
-
-const rootEl = document.getElementById("root");
-if (!rootEl) {
-  throw new Error("missing root element");
-}
-
-createRoot(rootEl).render(
+createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
+    <App />
   </StrictMode>,
 );

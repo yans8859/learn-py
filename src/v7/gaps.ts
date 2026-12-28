@@ -1,0 +1,118 @@
+import type { Problem } from './data';
+
+// 2026-12-28 题目审查补的缺口题：pop/extend、and/or 短路、
+// startswith/isalpha、拆包报错。每题只打一个点，解析带具体例子。
+export const gapProblems: Problem[] = [
+  {
+    id: 'c-and-short',
+    kind: 'choice',
+    level: 1,
+    stage: '变式',
+    title: 'and 左边为假时右边不算',
+    patternId: 'branch',
+    prompt: '运行下面的程序，屏幕上会显示什么？',
+    code: 'x = 0\nprint(x != 0 and 10 // x > 1)',
+    options: ['True', 'False', 'ZeroDivisionError', '0'],
+    answer: 1,
+    explanation:
+      'and 从左往右算：x != 0 为 False，整个 and 已经是 False，右边 10 // x 根本不算，所以不会除以 0 报错。先判分母不为 0、再做除法，靠的就是这个短路。',
+  },
+  {
+    id: 'c-or-short',
+    kind: 'choice',
+    level: 1,
+    stage: '变式',
+    title: 'or 给空字符串兜底',
+    patternId: 'branch',
+    prompt: '运行下面的程序，屏幕上会显示什么？',
+    code: 'name = ""\nprint(name or "匿名")',
+    options: ['（空行）', '匿名', 'True', 'False'],
+    answer: 1,
+    explanation:
+      'or 也短路：左边 name 是空字符串，按假处理，继续看右边，返回右边的值「匿名」。注意 or 返回的是值本身，不是 True/False；name 有内容时就直接返回 name。',
+  },
+  {
+    id: 'c-list-pop',
+    kind: 'choice',
+    level: 3,
+    stage: '变式',
+    title: 'pop 取走最后一个',
+    patternId: 'index-traverse',
+    prompt: '运行下面的程序，屏幕上会显示什么？',
+    code: 'a = [10, 20, 30]\nx = a.pop()\nprint(x, a)',
+    options: ['30 [10, 20, 30]', '30 [10, 20]', '10 [20, 30]', 'None [10, 20]'],
+    answer: 1,
+    explanation:
+      'pop() 不带下标时取走并返回最后一个元素 30，列表本身也变短，剩下 [10, 20]。pop(0) 才是取走第一个。和 append 相反：append 往末尾加，pop 从末尾拿。',
+  },
+  {
+    id: 'c-list-extend',
+    kind: 'choice',
+    level: 3,
+    stage: '变式',
+    title: 'extend 和 append 差在哪',
+    patternId: 'index-traverse',
+    prompt: '运行下面的程序，屏幕上会显示什么？',
+    code: 'a = [1, 2]\na.extend([3, 4])\na.append([5])\nprint(a)',
+    options: ['[1, 2, 3, 4, 5]', '[1, 2, [3, 4], [5]]', '[1, 2, 3, 4, [5]]', '[1, 2, [3, 4], 5]'],
+    answer: 2,
+    explanation:
+      'extend 把另一个列表的元素逐个接进来：[1, 2] 变 [1, 2, 3, 4]。append 只加一个元素，加的是列表 [5] 本身，所以末尾是一个小列表。想接一串数用 extend 或 +=，只加一个值用 append。',
+  },
+  {
+    id: 'c-startswith',
+    kind: 'choice',
+    level: 7,
+    stage: '变式',
+    title: '判断开头和结尾',
+    patternId: 'str-methods',
+    prompt: '运行下面的程序，屏幕上会显示什么？',
+    code: 's = "study.py"\nprint(s.startswith("stu"), s.endswith(".py"))',
+    options: ['True True', 'True False', 'False True', '报错'],
+    answer: 0,
+    explanation:
+      'startswith 判开头、endswith 判结尾，都返回 True/False。s 以 stu 开头、以 .py 结尾，两边都是 True。拼写注意：endswith 带 s，别写成 endwith。',
+  },
+  {
+    id: 'c-isalpha',
+    kind: 'choice',
+    level: 7,
+    stage: '变式',
+    title: 'isalpha 和 isdigit 分清',
+    patternId: 'str-methods',
+    prompt: '运行下面的程序，屏幕上会显示什么？',
+    code: 'print("abc123".isalpha(), "abc".isalpha(), "123".isdigit())',
+    options: ['True True True', 'False True True', 'False False True', 'True False False'],
+    answer: 1,
+    explanation:
+      'isalpha 要求每个字符都是字母，abc123 里混了数字，所以 False；abc 全是字母，True。isdigit 判全是数字字符，123 是 True。筛字符时先想清楚要留字母还是数字，别把两个方法用反。',
+  },
+  {
+    id: 'c-unpack-error',
+    kind: 'choice',
+    level: 8,
+    stage: '变式',
+    title: '拆包个数对不上',
+    patternId: 'func-adv',
+    prompt: '运行下面的程序，会发生什么？',
+    code: 'a, b = [1, 2, 3]\nprint(a, b)',
+    options: ['输出 1 [2, 3]', '输出 1 2', 'ValueError：值太多，拆不开', 'IndexError：下标越界'],
+    answer: 2,
+    explanation:
+      '左边 2 个变量、右边 3 个值，个数对不上，报 ValueError（too many values to unpack）。反过来 a, b, c = [1, 2] 是值太少，同样 ValueError。拆包前先数个数；个数不定就用星号收集，见下一题。',
+  },
+  {
+    id: 'c-unpack-star',
+    kind: 'choice',
+    level: 8,
+    stage: '变式',
+    title: '星号收走剩下的',
+    patternId: 'func-adv',
+    prompt: '运行下面的程序，屏幕上会显示什么？',
+    code: 'a, *b = [1, 2, 3]\nprint(a, b)',
+    options: ['1 [2, 3]', '1 2', '[1] [2, 3]', 'ValueError：值太多，拆不开'],
+    answer: 0,
+    explanation:
+      '带星号的 b 把剩下的值收成一个列表 [2, 3]，a 拿第一个 1，这样个数对不上也不报错。记住 b 永远是列表，哪怕只剩一个值也是 [3]，一个不剩是 []。',
+  },
+];

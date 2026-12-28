@@ -1,0 +1,1155 @@
+import { useState, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
+import {
+  StepForward,
+  ChevronsLeft,
+  Check,
+  CheckCircle2,
+  CircleX,
+  ArrowRight,
+  RefreshCw,
+  Lightbulb,
+  BookOpen,
+  NotebookPen,
+  ChevronRight,
+  ChevronLeft,
+  Play,
+  Square,
+  Send,
+  ChevronDown,
+  Code2,
+  Terminal,
+  Eye,
+  EyeOff,
+  X,
+  Clock,
+  Timer,
+  ArrowUpRight,
+  ArrowLeft,
+} from 'lucide-react';
+import { bank, byId, typeOf, submission, version, grade, shuffle, named } from './bank';
+import { useApp, Top, Modal, StarButton, Tabs, pad } from './shared';
+import { seed, record, newExam, finish } from './store';
+import { examples } from './lab';
+import { Editor, Snippet } from './editor';
+import { celebrate } from './Aurora';
+import { milestone } from './goals';
+import { session, compare } from './engine';
+const abc = (i) => String.fromCharCode(65 + i);
+const answerOf = (q) => q.fillAnswer || q.options[q.answer];
+const advice = {
+  SyntaxError: '检查冒号、成对括号和引号，代码标点要用英文输入法。',
+  IndentationError: '看一下上一行是否以冒号结尾。请统一用四个空格缩进。',
+  TabError: '同一层的缩进要一致，试试全部换成空格。',
+  ValueError: '检查输入格式和转换类型。迭代器交给 sum 后可能已经用完。',
+  TypeError: '检查变量的类型、运算符和函数参数。input() 读到的是字符串。',
+  ZeroDivisionError: '除数不能为 0。处理边界值后再做除法或取余。',
+  IndexError: '检查下标和列表长度。最后一个有效下标是 len(a) - 1。',
+  EOFError: '程序想继续读取，但输入已经结束。检查 input() 次数和循环出口。',
+  KeyError: '访问前先确认字典里是否有这个键，或使用 get 设置默认值。',
+  NameError: '先定义再使用。检查变量名的大小写和拼写。',
+  AttributeError: '检查对象的类型和方法名拼写，比如 endswith、isdigit。',
+  RecursionError: '检查递归终止条件，以及参数有没有逐步逼近出口。',
+  ModuleNotFoundError: '离线环境只包含随包附带的标准库。也请检查模块名。',
+};
+function Solution({ q }) {
+  const [tab, set] = useState('原理版');
+  return (
+    <div className="solution">
+      <Tabs items={['原理版', '考试版']} value={tab} change={set} />
+      <Snippet code={tab === '原理版' ? q.principleSolution : q.solution} numbered />
+      <h3>怎么想</h3>
+      <ol>
+        {q.steps.map((s, i) => (
+          <li key={i}>{s}</li>
+        ))}
+      </ol>
+      <h3>容易踩的坑</h3>
+      <ul>
+        {q.pitfalls.map((s, i) => (
+          <li key={i}>{s}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+function Notes({ q, close }) {
+  const { db, patch } = useApp();
+  return (
+    <Modal title="题目笔记" close={close}>
+      <p>{q.title}</p>
+      <textarea
+        rows={8}
+        maxLength={3000}
+        placeholder="记下思路或容易出错的地方…"
+        value={db.notes[q.id] || ''}
+        onChange={(e) => patch({ notes: { ...db.notes, [q.id]: e.target.value } })}
+      />
+      <small>自动保存在当前浏览器，可从首页的「我的笔记」找回。</small>
+    </Modal>
+  );
+}
+export function Practice({ id, exam = false, lab = false }) {
+  const { db, patch, back, open, scope, pattern, go, toast, update } = useApp();
+  const [notes, setNotes] = useState(false),
+    [hint, setHint] = useState(false),
+    [solution, setSolution] = useState(false);
+  const rnd = exam || lab ? 0 : db.seeds[id] || 0;
+  const q = useMemo(() => (lab ? null : version(byId[id], rnd)), [id, rnd, lab]);
+  const list = scope?.includes(id) ? scope : bank.filter((p) => p.level === q?.level).map((p) => p.id),
+    i = list.indexOf(id);
+  const key = q?.id + ':seen';
+  const assisted = !!db.drafts[key] && !exam;
+  const next = () => (i + 1 < list.length ? open(list[i + 1], list, true) : back());
+  function again() {
+    let v = seed();
+    if (q.variant)
+      for (let k = 0; k < 40 && q.variant(v).sampleInput === q.sampleInput; k++) v = (v % 99998) + 1;
+    const drafts = { ...db.drafts };
+    delete drafts[key];
+    delete drafts[id + ':v'];
+    patch({ seeds: { ...db.seeds, [id]: v }, drafts });
+    window.scrollTo(0, 0);
+  }
+  const save = (ok, text, choice = null) => {
+    if (exam) {
+      update((d) =>
+        !d.exam
+          ? d
+          : { ...d, exam: { ...d.exam, answers: { ...d.exam.answers, [id]: { ok, text, choice } } } },
+      );
+      toast('第 ' + (db.exam.at + 1) + ' 题已提交，可在交卷前修改');
+    } else {
+      if (ok && !assisted) {
+        const m = milestone(db, q);
+        if (m) {
+          if (m.text) toast(m.text);
+          celebrate(m.big);
+        }
+      }
+      update((d) => record(d, q, ok, assisted));
+    }
+  };
+  if (lab)
+    return (
+      <div className="lab narrow">
+        <div className="pageTitle">
+          <div>
+            <h1>代码实验室</h1>
+            <p>运行 Python，逐行查看变量和输出。</p>
+          </div>
+        </div>
+        <Workspace lab />
+      </div>
+    );
+  const program = q.kind === 'program';
+  const helpers = !exam && (
+    <div className="helpers">
+      <div className="row">
+        <button className="soft" onClick={() => pattern(q.patternId)}>
+          <BookOpen />
+          知识点
+        </button>
+        {program && (
+          <>
+            <button className="soft" onClick={() => setHint(!hint)}>
+              <Lightbulb />
+              {hint ? '收起提示' : '提示'}
+            </button>
+            <button
+              className="soft"
+              onClick={() => {
+                setSolution(!solution);
+                patch({ drafts: { ...db.drafts, [key]: '1' } });
+              }}
+            >
+              <Code2 />
+              {solution ? '收起解法' : '参考解法'}
+            </button>
+          </>
+        )}
+      </div>
+      {hint && <div className="hint">{q.hint}</div>}
+      {assisted && (
+        <small className="asst">
+          本轮看过解法。点击「{q.variant ? '换一组练习' : '再练一次'}」可独立挑战。
+        </small>
+      )}
+      {solution && <Solution q={q} />}
+    </div>
+  );
+  const foot = exam ? (
+    <ExamNav />
+  ) : (
+    <div className="foot flex">
+      <button className="secondary" onClick={again}>
+        <RefreshCw />
+        {q.variant ? '换一组练习' : '再练一次'}
+      </button>
+      <button className="primary" onClick={next}>
+        {i + 1 < list.length ? '下一题' : '完成本组'}
+        <ArrowRight />
+      </button>
+    </div>
+  );
+  const header = (
+    <>
+      <div className="qmeta">
+        <span>第 {pad(q.level)} 关</span>
+        <em>{typeOf(q)}题</em>
+        {q.optional && <em>选做</em>}
+        {q.strictJudge && <em>严格判题</em>}
+        {rnd > 0 && q.variant && <em>换题练习</em>}
+      </div>
+      <h1>{q.title}</h1>
+      <p className="prompt">{q.prompt}</p>
+    </>
+  );
+  return (
+    <div className={program ? 'coding' : 'narrow quiz'}>
+      {!exam && (
+        <Top>
+          <span className="position">
+            <b>{i + 1}</b> / {list.length}
+            <span className="bar">
+              <i style={{ width: ((i + 1) / list.length) * 100 + '%' }} />
+            </span>
+          </span>
+          <button
+            className={'icon ' + (db.notes[id] ? 'marked' : '')}
+            aria-label="题目笔记"
+            title="题目笔记"
+            onClick={() => setNotes(true)}
+          >
+            <NotebookPen />
+          </button>
+          <StarButton id={id} />
+        </Top>
+      )}
+      {program ? (
+        <div className="workgrid">
+          <section className="panel statement">
+            {header}
+            {q.inputFormat && <p className="inputnote">{q.inputFormat}</p>}
+            {named[id] && (
+              <p className="inputnote">
+                提交时会检查函数 <code>{named[id][0]}</code> 是否存在，并额外验证返回值。
+              </p>
+            )}
+            <div className="sample">
+              {[
+                ['样例输入', q.sampleInput],
+                ['样例输出', q.sampleOutput],
+              ].map(([s, c]) => (
+                <div key={s}>
+                  <small>{s}</small>
+                  <pre>{c || '（空）'}</pre>
+                </div>
+              ))}
+            </div>
+            {helpers}
+          </section>
+          <div className="desk">
+            <Workspace {...{ q, save, exam, assisted, rnd }} />
+            {foot}
+          </div>
+        </div>
+      ) : (
+        <>
+          <section className="panel statement">
+            {header}
+            <Choice {...{ q, save, exam, rnd, next, again, last: i + 1 >= list.length }} />
+          </section>
+          {exam && foot}
+        </>
+      )}
+      {notes && <Notes q={q} close={() => setNotes(false)} />}
+    </div>
+  );
+}
+function Choice({ q, save, exam, rnd, next, again, last }) {
+  const { db, update, pattern, still } = useApp(),
+    prev = exam ? db.exam.answers[q.id] : null,
+    fill = !!q.fillAnswer;
+  const [selected, select] = useState(fill ? prev?.text || '' : (prev?.choice ?? null));
+  const [done, set] = useState(false);
+  const response = useRef();
+  useEffect(() => {
+    if (!done) return;
+    const r = requestAnimationFrame(() =>
+      response.current?.scrollIntoView({ behavior: still ? 'instant' : 'smooth', block: 'nearest' }),
+    );
+    return () => cancelAnimationFrame(r);
+  }, [done, still]);
+  function pick(v) {
+    select(v);
+    if (exam && prev && v !== selected)
+      update((d) => {
+        if (!d.exam) return d;
+        const answers = { ...d.exam.answers };
+        delete answers[q.id];
+        return { ...d, exam: { ...d.exam, answers } };
+      });
+  }
+  const order = useMemo(() => {
+    const a = q.options.map((_, i) => i);
+    return rnd ? shuffle(a, rnd) : a;
+  }, [q, rnd]);
+  const ok = grade(q, selected),
+    empty = fill ? !selected.trim() : selected === null;
+  const changed = !prev || (fill ? prev.text !== selected : prev.choice !== selected);
+  const submit = () => {
+    if (empty || done || !changed) return;
+    save(ok, fill ? selected : q.options[selected], fill ? null : selected);
+    if (!exam) set(true);
+  };
+  useEffect(() => {
+    const press = (e) => {
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.repeat ||
+        e.isComposing ||
+        document.querySelector('dialog[open]') ||
+        e.target.closest('textarea,input,[contenteditable]')
+      )
+        return;
+      if (!fill && !done) {
+        const idx = 'ABCD'.indexOf(e.key.toUpperCase());
+        const pos = idx >= 0 ? idx : /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
+        if (pos >= 0 && pos < order.length) {
+          e.preventDefault();
+          pick(order[pos]);
+          return;
+        }
+      }
+      if (e.key === 'Enter' && !e.target.closest('button,summary')) {
+        e.preventDefault();
+        if (done) next();
+        else submit();
+      }
+    };
+    window.addEventListener('keydown', press);
+    return () => window.removeEventListener('keydown', press);
+  });
+  return (
+    <>
+      {q.code && <Snippet code={q.code} numbered={q.codeLineNumbers} />}
+      {fill ? (
+        <input
+          className="answer"
+          placeholder={q.id.startsWith('m9-') ? '输入方法名，注意大小写' : '填写空缺的内容'}
+          value={selected}
+          disabled={done}
+          onChange={(e) => pick(e.target.value)}
+          spellCheck={false}
+          autoCapitalize="none"
+          maxLength={180}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) submit();
+          }}
+        />
+      ) : (
+        <div className="options">
+          {order.map((index, i) => (
+            <button
+              className={
+                'opt ' +
+                (done
+                  ? q.answer === index
+                    ? 'right'
+                    : index === selected
+                      ? 'wrong'
+                      : ''
+                  : selected === index
+                    ? 'selected'
+                    : '')
+              }
+              key={index}
+              aria-pressed={selected === index}
+              disabled={done}
+              onClick={() => pick(index)}
+            >
+              <strong>{abc(i)}</strong>
+              <span>{q.options[index]}</span>
+              {done && index === q.answer ? (
+                <CheckCircle2 />
+              ) : done && selected === index ? (
+                <CircleX />
+              ) : null}
+            </button>
+          ))}
+        </div>
+      )}
+      {done && (
+        <div ref={response} role="status" className={'feedback ' + (ok ? 'pass' : 'fail')}>
+          <strong>
+            {ok ? (
+              <>
+                <CheckCircle2 />
+                回答正确
+              </>
+            ) : (
+              <>
+                <CircleX />
+                再想一想 · 正确答案为 {fill ? q.fillAnswer : abc(order.indexOf(q.answer))}
+              </>
+            )}
+          </strong>
+          {!ok && (
+            <p className="correction">
+              你的答案　{fill ? selected : q.options[selected]}
+              <br />
+              正确答案　{fill ? q.fillAnswer : q.options[q.answer]}
+            </p>
+          )}
+          <p>{q.explanation}</p>
+        </div>
+      )}
+      <div className={'choiceBar' + (exam ? ' examChoice' : '')}>
+        {!exam && (
+          <button className="secondary hintbtn" onClick={() => pattern(q.patternId)}>
+            <BookOpen />
+            知识点
+          </button>
+        )}
+        {done ? (
+          <>
+            <button className="secondary" onClick={again}>
+              <RefreshCw />
+              再练一次
+            </button>
+            <button className="primary" onClick={next}>
+              {last ? '完成本组' : '下一题'}
+              <ArrowRight />
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="primary submit" disabled={empty || !changed} onClick={submit}>
+              {exam && prev && !changed ? '已提交' : '提交答案'} <Check />
+            </button>
+            {!exam && !last && (
+              <button className="subtle skip" onClick={next}>
+                跳过
+                <ChevronRight />
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+function Workspace({ lab = false, q, exam = false, save, assisted, rnd }) {
+  const { db, patch, update } = useApp();
+  const id = lab ? 'lab' : q.id + (exam ? ':exam' : rnd ? ':v' : '');
+  const initial = lab
+    ? '# 在下方输入区填入数据，然后运行\nname = input()\nprint(f"你好，{name}！")'
+    : q.starter || '';
+  const value = db.drafts[id] ?? initial;
+  const [example, choose] = useState(null);
+  const [input, setInput] = useState(lab ? (db.drafts['lab:input'] ?? 'Python') : q.sampleInput);
+  const [custom, setCustom] = useState(lab),
+    [blind, setBlind] = useState(exam);
+  const [state, setState] = useState('正在加载'),
+    [busy, setBusy] = useState(false),
+    [result, show] = useState(null);
+  const [full, focus] = useState(false),
+    [traceMode, tracing] = useState(false),
+    [sheet, setSheet] = useState(false);
+  const block = useRef(),
+    originalScroll = useRef(0);
+  function toggleFull() {
+    if (!full) originalScroll.current = window.scrollY;
+    focus(!full);
+  }
+  useLayoutEffect(() => {
+    if (!full) return;
+    const body = document.body,
+      v = window.visualViewport;
+    body.classList.add('fullfocus');
+    const fit = () => {
+      if (!block.current) return;
+      const s = block.current.style;
+      s.setProperty('--viewh', (v?.height || innerHeight) + 'px');
+      s.setProperty('--viewy', (v?.offsetTop || 0) + 'px');
+      s.setProperty(
+        '--keyspace',
+        Math.max(0, innerHeight - (v?.height || innerHeight) - (v?.offsetTop || 0)) + 'px',
+      );
+      editor.current?.requestMeasure();
+    };
+    const escape = (e) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) focus(false);
+    };
+    fit();
+    v?.addEventListener('resize', fit);
+    v?.addEventListener('scroll', fit);
+    window.addEventListener('keydown', escape);
+    block.current.scrollTop = 0;
+    return () => {
+      body.classList.remove('fullfocus');
+      v?.removeEventListener('resize', fit);
+      v?.removeEventListener('scroll', fit);
+      window.removeEventListener('keydown', escape);
+      window.scrollTo(0, originalScroll.current);
+      editor.current?.requestMeasure();
+    };
+  }, [full]);
+  const sessionRef = useRef(),
+    editor = useRef(),
+    target = useRef(),
+    rev = useRef(0),
+    active = useRef(true);
+  function prepare() {
+    sessionRef.current = session((s) => {
+      if (active.current) setState(s);
+    });
+  }
+  useEffect(() => {
+    active.current = true;
+    prepare();
+    return () => {
+      active.current = false;
+      rev.current++;
+      sessionRef.current?.stop();
+    };
+  }, []);
+  function edit(code) {
+    rev.current++;
+    show(null);
+    update((d) => {
+      const next = { ...d, drafts: { ...d.drafts, [id]: code } };
+      if (exam && d.exam?.answers[q.id]) {
+        const answers = { ...d.exam.answers };
+        delete answers[q.id];
+        next.exam = { ...d.exam, answers };
+      }
+      return next;
+    });
+  }
+  async function run(submit = false, trace = false) {
+    if (busy) return;
+    const tick = ++rev.current;
+    tracing(trace);
+    const tests = submit
+      ? submission(q)
+      : custom
+        ? [{ input, trace }]
+        : [{ input: q.sampleInput, output: q.sampleOutput, emptyLine: true, trace }];
+    show(null);
+    if (!value.trim()) {
+      show({ error: '先写几行代码再运行。' });
+      return;
+    }
+    setBusy(true);
+    const s = sessionRef.current;
+    try {
+      const rs = await s.run(value, tests);
+      if (tick !== rev.current || !active.current) return;
+      const results = rs.map((r, i) => (custom && !submit ? r : compare(tests[i], r, !!q.strictJudge)));
+      const ok = results.every((r) => r.ok);
+      if (submit) save(ok, value);
+      show({ results, ok, submit, custom: !submit && custom, trace, source: value });
+    } catch (e) {
+      if (active.current && tick === rev.current) show({ error: e.message });
+    } finally {
+      if (active.current && sessionRef.current === s) {
+        s.stop();
+        setBusy(false);
+        prepare();
+      }
+    }
+  }
+  useEffect(() => {
+    if (result)
+      requestAnimationFrame(() =>
+        target.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' }),
+      );
+  }, [result]);
+  const previous = exam && db.exam?.answers[q.id];
+  function jump(n) {
+    const view = editor.current;
+    if (!view || !n || n > view.state.doc.lines) return;
+    const l = view.state.doc.line(n);
+    view.dispatch({ selection: { anchor: l.from, head: l.to }, scrollIntoView: true });
+    view.focus();
+    view.dom.scrollIntoView({ block: 'center' });
+  }
+  function loadExample() {
+    const [, data, source] = examples[example];
+    const v = editor.current;
+    v.dispatch({
+      changes: { from: 0, to: v.state.doc.length, insert: source },
+      selection: { anchor: 0 },
+    });
+    setInput(data);
+    update((d) => ({ ...d, drafts: { ...d.drafts, 'lab:input': data } }));
+    choose(null);
+    show(null);
+  }
+  return (
+    <div ref={block} className={'workspace' + (full ? ' focusMode' : '') + (lab ? ' freeLab' : '')}>
+      {!full && !lab && !exam && (
+        <div className="above flex">
+          <b>
+            <Code2 size={17} /> 编程区
+          </b>
+          <button
+            className={'subtle ' + (blind ? 'marked' : '')}
+            onClick={() => {
+              show(null);
+              setBlind(!blind);
+            }}
+            disabled={busy}
+          >
+            {blind ? <EyeOff /> : <Eye />}
+            {blind ? '盲判 · 切到学习' : '学习 · 切到盲判'}
+          </button>
+        </div>
+      )}
+      {lab && !full && (
+        <div className="examples">
+          {examples.slice(0, 3).map(([label], i) => (
+            <button className="soft" key={i} disabled={busy} onClick={() => choose(i)}>
+              {label}
+            </button>
+          ))}
+          <button className="secondary" disabled={busy} onClick={() => setSheet(true)}>
+            全部示例 <ChevronDown size={14} />
+          </button>
+        </div>
+      )}
+      {sheet && (
+        <Modal close={() => setSheet(false)} title="选择示例">
+          <div className="examplebook">
+            {examples.map(([label], i) => (
+              <button
+                key={label}
+                onClick={() => {
+                  setSheet(false);
+                  choose(i);
+                }}
+              >
+                <Code2 />
+                {label}
+                <ChevronRight />
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {full && q && (
+        <details className="peek">
+          <summary>查看本题 · {q.title}</summary>
+          <p>{q.prompt}</p>
+          <pre>
+            输入　{q.sampleInput}
+            {'\n'}输出　{q.sampleOutput}
+          </pre>
+        </details>
+      )}
+      {example !== null && (
+        <Modal title={examples[example][0]} close={() => choose(null)}>
+          <Snippet code={examples[example][2]} />
+          <small>示例输入</small>
+          <pre>{examples[example][1]}</pre>
+          <p>载入后将替换当前代码和输入。需要保留代码时可先下载 main.py。</p>
+          <button className="primary" onClick={loadExample}>
+            载入示例 <ArrowRight />
+          </button>
+        </Modal>
+      )}
+      <Editor
+        {...{ value, initial, editor, state, busy, full, toggleFull }}
+        onChange={edit}
+        onRun={() => run()}
+      />
+      {!lab && (
+        <button
+          className="toggleIn"
+          onClick={() => {
+            setCustom(!custom);
+            show(null);
+          }}
+          disabled={busy}
+        >
+          <Terminal />
+          {custom ? '收起自测输入' : '自定义输入'}
+          <ChevronDown />
+        </button>
+      )}
+      {custom && (
+        <div className="stdin">
+          <label>
+            标准输入 <small>每行对应一次 input()</small>
+            <textarea
+              disabled={busy}
+              rows={full ? 2 : 3}
+              value={input}
+              spellCheck={false}
+              maxLength={30000}
+              placeholder="可留空"
+              onChange={(e) => {
+                setInput(e.target.value);
+                show(null);
+                if (lab) patch({ drafts: { ...db.drafts, 'lab:input': e.target.value } });
+              }}
+            />
+          </label>
+        </div>
+      )}
+      <div className="runbar">
+        {full && (
+          <button className="secondary closeFocus" onClick={toggleFull} aria-label="收起专注模式">
+            <X />
+          </button>
+        )}
+        {busy ? (
+          <button className="secondary bad" onClick={() => sessionRef.current?.stop()}>
+            <Square fill="currentColor" />
+            停止运行
+          </button>
+        ) : (
+          <>
+            {!exam && (
+              <button className="secondary tracestart" title="逐行回放" onClick={() => run(false, true)}>
+                <StepForward /> {lab ? '逐行回放' : '逐行'}
+              </button>
+            )}
+            <button className={lab ? 'primary' : 'secondary'} onClick={() => run()}>
+              <Play />
+              {lab ? '运行代码' : custom ? '运行自测' : '运行样例'}
+            </button>
+            {!lab && (
+              <button className="primary" onClick={() => run(true)}>
+                <Send />
+                {previous ? '重新提交' : '提交判题'}
+                <span className="testcount">· {q.tests.length} 组</span>
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      <div className="resultBox" ref={target} aria-live="polite">
+        {busy && (
+          <p className="busy">
+            {state.includes('加载')
+              ? '正在准备 Python 环境…'
+              : traceMode
+                ? '正在记录变量…'
+                : '正在运行…'}
+          </p>
+        )}
+        {result ? (
+          <>
+            {result.trace && result.results?.[0]?.frames?.length > 0 && (
+              <Replay data={result.results[0]} source={result.source} jump={jump} />
+            )}
+            <Results jump={jump} result={result} blind={blind} assisted={assisted} />
+          </>
+        ) : previous ? (
+          <p className="hint">本题已提交。修改代码后需要重新提交。</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+function Replay({ data, source, jump }) {
+  const { frames, truncated } = data;
+  const [at, setAt] = useState(0),
+    [playing, setPlay] = useState(false);
+  const last = frames.length - 1,
+    frame = frames[at],
+    previous = frames[at - 1];
+  const code = source.split('\n');
+  useEffect(() => {
+    if (!playing) return;
+    if (at === last) {
+      setPlay(false);
+      return;
+    }
+    const t = setTimeout(() => setAt(at + 1), 850);
+    return () => clearTimeout(t);
+  }, [at, playing, last]);
+  function seek(to) {
+    setPlay(false);
+    setAt(to);
+  }
+  return (
+    <section className="panel replay">
+      <div className="flex">
+        <b>
+          <StepForward /> 执行轨迹
+        </b>
+        <small>
+          {at + 1} / {frames.length} 步
+        </small>
+      </div>
+      <div className="playctrl">
+        <button aria-label="回到起点" disabled={at === 0} onClick={() => seek(0)}>
+          <ChevronsLeft />
+        </button>
+        <button aria-label="上一步" disabled={at === 0} onClick={() => seek(at - 1)}>
+          <ChevronLeft />
+        </button>
+        <input
+          aria-label="回放进度"
+          type="range"
+          value={at}
+          min="0"
+          max={last}
+          onChange={(e) => seek(+e.target.value)}
+        />
+        <button aria-label="下一步" disabled={at === last} onClick={() => seek(at + 1)}>
+          <ChevronRight />
+        </button>
+        <button
+          className="soft"
+          onClick={() => {
+            if (at === last) setAt(0);
+            setPlay(!playing);
+          }}
+        >
+          {playing ? '暂停' : '播放'}
+        </button>
+      </div>
+      <button className="traceLine" onClick={() => jump(frame.line)}>
+        <span>
+          {frame.scope === '<module>' ? '主程序' : frame.scope} ·{' '}
+          {frame.event === 'line' ? '即将执行' : frame.event === 'return' ? '结束或返回' : '发生异常'} ·
+          第 {frame.line} 行 <ArrowUpRight size={14} />
+        </span>
+        <pre>{code[frame.line - 1]}</pre>
+      </button>
+      <div className="varlist">
+        {Object.entries(frame.values).map(([name, value]) => (
+          <span className={previous?.values?.[name] !== value ? 'updated' : ''} key={name}>
+            <b>{name}</b> = {value}
+          </span>
+        ))}
+        {!Object.keys(frame.values).length && <small>当前作用域暂无可显示的变量</small>}
+      </div>
+      {frame.output && <pre className="traceOut">{frame.output}</pre>}
+      <small>显示该步开始前的变量，变化项已高亮。{truncated ? '仅回放前 180 步。' : ''}</small>
+    </section>
+  );
+}
+function Results({ result: r, blind, assisted, jump }) {
+  const [at, set] = useState(null);
+  if (r.error)
+    return (
+      <div className="feedback fail" role="alert">
+        {r.error}
+      </div>
+    );
+  const count = r.results.filter((x) => x.ok).length,
+    index =
+      at ??
+      Math.max(
+        0,
+        r.results.findIndex((x) => !x.ok),
+      ),
+    fail = r.results[index];
+  const hidden = r.submit && blind;
+  const title = r.custom
+    ? fail.kind
+      ? '运行出错'
+      : '运行输出'
+    : r.submit
+      ? r.ok
+        ? '全部通过'
+        : '还有未通过的测试'
+      : r.ok
+        ? '样例通过'
+        : '样例未通过';
+  const good = r.custom ? !fail.kind : r.ok;
+  const seen = (c) =>
+    c === undefined
+      ? '结尾'
+      : c === ' '
+        ? '空格'
+        : c === '\n'
+          ? '换行'
+          : c === '\t'
+            ? '制表符'
+            : '「' + c + '」';
+  return (
+    <div className={'feedback ' + (good ? 'pass' : 'fail')}>
+      <strong>
+        {good ? <CheckCircle2 /> : <CircleX />}
+        {title}
+        {r.submit ? ' · ' + count + ' / ' + r.results.length : ''}
+      </strong>
+      {r.submit && (
+        <div className="testbar">
+          {r.results.map((x, i) => (
+            <button
+              key={i}
+              disabled={hidden}
+              aria-pressed={!hidden && i === index}
+              className={x.ok ? 'ok' : 'bad'}
+              onClick={() => set(i)}
+            >
+              {i + 1}
+              {x.ok ? <Check /> : <X />}
+            </button>
+          ))}
+        </div>
+      )}
+      {hidden ? (
+        <small>盲判仅显示各组是否通过。</small>
+      ) : fail.kind ? (
+        <>
+          <p>
+            <b>
+              {fail.line ? '第 ' + fail.line + ' 行 · ' : ''}
+              {fail.kind === 'RequiredFunction'
+                ? '题目要求'
+                : fail.kind === 'OutputLimit'
+                  ? '输出超限'
+                  : fail.kind}
+            </b>
+          </p>
+          <pre>{fail.message}</pre>
+          {advice[fail.kind] && <p>{advice[fail.kind]}</p>}
+          {fail.line > 0 && (
+            <button className="plain bad" onClick={() => jump(fail.line)}>
+              定位到第 {fail.line} 行 <ArrowUpRight size={15} />
+            </button>
+          )}
+        </>
+      ) : r.custom ? (
+        <>
+          <pre>{fail.output || '（无输出）'}</pre>
+          {fail.stderr && <pre>{fail.stderr}</pre>}
+        </>
+      ) : (
+        (!r.ok || at !== null) && (
+          <>
+            <p>第 {index + 1} 组输入</p>
+            <pre>{fail.input || '（空）'}</pre>
+            <div className="sample">
+              <div>
+                预期输出<pre>{fail.expected || '（空）'}</pre>
+              </div>
+              <div>
+                实际输出<pre>{fail.actual || '（空）'}</pre>
+              </div>
+            </div>
+            {!fail.ok && (
+              <p>
+                从第 {fail.at + 1} 个字符开始不同。预期为{seen(fail.expected[fail.at])}，实际为
+                {seen(fail.actual[fail.at])}。
+              </p>
+            )}
+          </>
+        )
+      )}
+      {r.submit && r.ok && assisted && <p>重新独立做对一次，就能标记为已掌握。</p>}
+    </div>
+  );
+}
+export function ExamStart() {
+  const { go, db, patch } = useApp(),
+    [duration, set] = useState(20);
+  function start() {
+    const drafts = Object.fromEntries(Object.entries(db.drafts).filter(([k]) => !k.endsWith(':exam')));
+    patch({ exam: newExam(duration), drafts });
+    go('test');
+  }
+  return (
+    <div className="narrow">
+      <Top />
+      <section className="panel statement">
+        <div className="qmeta">
+          <span>综合自测</span>
+        </div>
+        <h1>模拟考试</h1>
+        <p>
+          每次抽取 10 道题，含 5 道选择、2 道找错、1 道填空和 2 道编程。每题 10
+          分，编程题通过全部测试得分。
+        </p>
+        <div className="hint">
+          考试中关闭讲解和提示。每道题都要点击提交，允许重答。离开页面计时仍会继续，时间到自动交卷，未提交的题计入错题本。
+        </div>
+        {db.exam ? (
+          <button className="primary" onClick={() => go('test')}>
+            返回考试 <ArrowRight />
+          </button>
+        ) : (
+          <>
+            <h3>考试时长</h3>
+            <Tabs
+              items={['10 分钟', '20 分钟', '30 分钟', '45 分钟']}
+              value={duration + ' 分钟'}
+              change={(s) => set(parseInt(s))}
+            />
+            <button className="primary submit" onClick={start}>
+              <Timer />
+              开始考试
+            </button>
+          </>
+        )}
+        {db.report && (
+          <button className="plain" onClick={() => go('result')}>
+            上次成绩 {10 * db.report.results.filter((x) => x.ok).length} 分 · 查看报告 <ChevronRight />
+          </button>
+        )}
+      </section>
+    </div>
+  );
+}
+function ExamNav() {
+  const { db, patch } = useApp(),
+    e = db.exam;
+  const [confirm, set] = useState(false);
+  return (
+    <div className="flex foot">
+      <button
+        className="secondary"
+        disabled={!e.at}
+        onClick={() => patch({ exam: { ...e, at: e.at - 1 } })}
+      >
+        <ChevronLeft />
+        上一题
+      </button>
+      {e.at < 9 ? (
+        <button className="primary" onClick={() => patch({ exam: { ...e, at: e.at + 1 } })}>
+          下一题
+          <ArrowRight />
+        </button>
+      ) : (
+        <button className="primary" onClick={() => set(true)}>
+          交卷
+        </button>
+      )}
+      {confirm && <EndConfirm close={() => set(false)} />}
+    </div>
+  );
+}
+function EndConfirm({ close }) {
+  const { db, update, go } = useApp();
+  return (
+    <Modal close={close} title="确认交卷">
+      <p>已提交 {Object.keys(db.exam.answers).length} / 10 题。未提交的题按 0 分计算。</p>
+      <div className="flex">
+        <button className="secondary" onClick={close}>
+          继续答题
+        </button>
+        <button
+          className="primary"
+          onClick={() => {
+            update(finish);
+            go('result', true);
+          }}
+        >
+          确认交卷
+        </button>
+      </div>
+    </Modal>
+  );
+}
+export function Exam() {
+  const { db, patch, go } = useApp(),
+    e = db.exam;
+  const [confirm, set] = useState(false),
+    [now, tick] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => tick(Date.now()), 500);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => window.scrollTo(0, 0), [e.at]);
+  const left = Math.max(0, Math.ceil((e.until - now) / 1000));
+  return (
+    <>
+      <div className="examhead panel">
+        <div className="flex">
+          <button className="plain" onClick={() => go('home')}>
+            <ArrowLeft />
+            暂离
+          </button>
+          <b className={left < 60 ? 'bad' : ''}>
+            <Clock size={18} />
+            {pad(Math.floor(left / 60))}:{pad(left % 60)}
+          </b>
+          <button className="soft" onClick={() => set(true)}>
+            交卷
+          </button>
+        </div>
+        <div className="nums">
+          {e.ids.map((x, i) => (
+            <button
+              key={x}
+              className={(e.at === i ? 'active ' : '') + (e.answers[x] ? 'answered' : '')}
+              aria-label={'第 ' + (i + 1) + ' 题' + (e.answers[x] ? ' 已提交' : '')}
+              onClick={() => patch({ exam: { ...e, at: i } })}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Practice key={e.at} exam id={e.ids[e.at]} />
+      {confirm && <EndConfirm close={() => set(false)} />}
+    </>
+  );
+}
+export function Report() {
+  const { db, open, go } = useApp(),
+    r = db.report.results,
+    score = r.filter((x) => x.ok).length * 10;
+  return (
+    <div className="narrow">
+      <Top />
+      <div className="panel statement">
+        <div className="qmeta">
+          <span>模拟考试报告</span>
+        </div>
+        <h1>
+          {score} 分 <small> / 100</small>
+        </h1>
+        <p>
+          共答对 {score / 10} 题，未提交 {r.filter((x) => !x.answered).length}{' '}
+          题。点开每道题可看答案和解析。
+        </p>
+        {r.map((x, i) => {
+          const p = byId[x.id];
+          return (
+            <details className="article report" key={p.id}>
+              <summary>
+                {x.ok ? <CheckCircle2 className="ok" /> : <CircleX className="bad" />}
+                {i + 1}. {p.title}
+                <ChevronDown />
+              </summary>
+              <p>{p.prompt}</p>
+              {p.code && <Snippet code={p.code} numbered={p.codeLineNumbers} />}
+              <small>你的答案</small>
+              <pre>{x.answered ? x.text : '未提交'}</pre>
+              {p.kind === 'program' ? (
+                <Solution q={p} />
+              ) : (
+                <>
+                  <h3>答案为 {answerOf(p)}</h3>
+                  <p>{p.explanation}</p>
+                </>
+              )}
+              <button className="secondary" onClick={() => open(x.id, r)}>
+                独立重做 <ArrowRight />
+              </button>
+            </details>
+          );
+        })}
+        <div className="flex foot">
+          <button className="secondary" onClick={() => go('review')}>
+            打开错题本
+          </button>
+          <button className="primary" onClick={() => go('exam')}>
+            再考一次 <ArrowRight />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,1 +1,35 @@
-{"dependencies":{"@tanstack/react-query":"^5.100.10","react":"^19.2.5","react-dom":"^19.2.5"},"description":"Python 零基础刷题：9 关 144 题 42 套路，原理版+考试版双对照，知识点总结与错题本，纯静态站点，进度存浏览器 localStorage。","devDependencies":{"@tailwindcss/vite":"^4.1.13","@types/react":"^19.2.14","@types/react-dom":"^19.2.3","@vitejs/plugin-react":"^4.4.1","tailwindcss":"^4.1.13","typescript":"^5.6.3","vite":"^6.3.5"},"name":"learn-py","private":true,"scripts":{"build":"tsc --noEmit && vite build","dev":"vite","preview":"vite preview","typecheck":"tsc --noEmit"},"type":"module","version":"1.0.0"}
+{
+  "name": "learn-py",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "description": "企鹅刷题 Python V7 极光版：9 关 208 题（必做 202 + 选做 6），浏览器内真运行 Python 判题，进度存 localStorage。",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "6.18.6",
+    "@codemirror/commands": "6.8.1",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/language": "6.11.1",
+    "@codemirror/state": "6.5.2",
+    "@codemirror/view": "6.36.8",
+    "@lezer/highlight": "1.2.1",
+    "canvas-confetti": "1.9.3",
+    "lucide-react": "0.468.0",
+    "motion": "12.23.12",
+    "pyodide": "0.27.7",
+    "react": "19.2.5",
+    "react-dom": "19.2.5",
+    "style-mod": "4.1.5"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^4.4.1",
+    "typescript": "^5.6.3",
+    "vite": "^6.3.5"
+  }
+}
