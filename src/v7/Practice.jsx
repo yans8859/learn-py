@@ -106,10 +106,24 @@ export function Practice({ id, exam = false, lab = false }) {
       for (let k = 0; k < 40 && q.variant(v).sampleInput === q.sampleInput; k++) v = (v % 99998) + 1;
     const drafts = { ...db.drafts };
     delete drafts[key];
+    delete drafts[id];
     delete drafts[id + ':v'];
     patch({ seeds: { ...db.seeds, [id]: v }, drafts });
     window.scrollTo(0, 0);
   }
+  // 错题本待独立完成修复：看过解法做对的题再进来时，旧的「看过解法」
+  // 标记和旧代码不能留着，否则提交多少次都算参考解法、永远移不出错题本。
+  // 进题自动换一组数据、清空编辑器，独立做对才移出。
+  const entered = useRef(null);
+  useLayoutEffect(() => {
+    if (exam || lab || entered.current === id) return;
+    entered.current = id;
+    if (db.history[id]?.help) {
+      again();
+      toast('已换一组数据，独立做对就能移出错题本');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
   const save = (ok, text, choice = null) => {
     if (exam) {
       update((d) =>
@@ -171,7 +185,11 @@ export function Practice({ id, exam = false, lab = false }) {
       {hint && <div className="hint">{q.hint}</div>}
       {assisted && (
         <small className="asst">
-          本轮看过解法。点击「{q.variant ? '换一组练习' : '再练一次'}」可独立挑战。
+          本轮看过解法，做对算待独立完成。
+          <button className="plain" onClick={again}>
+            {q.variant ? '换一组练习' : '再练一次'}
+          </button>
+          可独立挑战，独立做对就能移出错题本。
         </small>
       )}
       {solution && <Solution q={q} />}
@@ -249,7 +267,7 @@ export function Practice({ id, exam = false, lab = false }) {
             {helpers}
           </section>
           <div className="desk">
-            <Workspace {...{ q, save, exam, assisted, rnd }} />
+            <Workspace key={id + ':' + rnd} {...{ q, save, exam, assisted, rnd, again }} />
             {foot}
           </div>
         </div>
@@ -257,7 +275,7 @@ export function Practice({ id, exam = false, lab = false }) {
         <>
           <section className="panel statement">
             {header}
-            <Choice {...{ q, save, exam, rnd, next, again, last: i + 1 >= list.length }} />
+            <Choice key={id + ':' + rnd} {...{ q, save, exam, rnd, next, again, last: i + 1 >= list.length }} />
           </section>
           {exam && foot}
         </>
@@ -441,7 +459,7 @@ function Choice({ q, save, exam, rnd, next, again, last }) {
     </>
   );
 }
-function Workspace({ lab = false, q, exam = false, save, assisted, rnd }) {
+function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again }) {
   const { db, patch, update } = useApp();
   const id = lab ? 'lab' : q.id + (exam ? ':exam' : rnd ? ':v' : '');
   const initial = lab
@@ -747,7 +765,7 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd }) {
             {result.trace && result.results?.[0]?.frames?.length > 0 && (
               <Replay data={result.results[0]} source={result.source} jump={jump} />
             )}
-            <Results jump={jump} result={result} blind={blind} assisted={assisted} />
+            <Results jump={jump} result={result} blind={blind} assisted={assisted} again={again} />
           </>
         ) : previous ? (
           <p className="hint">本题已提交。修改代码后需要重新提交。</p>
@@ -836,7 +854,7 @@ function Replay({ data, source, jump }) {
     </section>
   );
 }
-function Results({ result: r, blind, assisted, jump }) {
+function Results({ result: r, blind, assisted, jump, again }) {
   const [at, set] = useState(null);
   if (r.error)
     return (
@@ -947,7 +965,16 @@ function Results({ result: r, blind, assisted, jump }) {
           </>
         )
       )}
-      {r.submit && r.ok && assisted && <p>重新独立做对一次，就能标记为已掌握。</p>}
+      {r.submit && r.ok && assisted && (
+        <p>
+          本轮看过解法，算待独立完成。换一组数据独立做对一次，就能移出错题本。
+          {again && (
+            <button className="plain" onClick={again}>
+              换一组练习
+            </button>
+          )}
+        </p>
+      )}
     </div>
   );
 }
