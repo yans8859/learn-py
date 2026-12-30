@@ -1,9 +1,9 @@
 {
   "name": "learn-py",
-  "version": "7.0.0",
+  "version": "8.0.0",
   "private": true,
   "type": "module",
-  "description": "企鹅刷题 Python V7 极光版：9 关 208 题（必做 202 + 选做 6），浏览器内真运行 Python 判题，进度存 localStorage。",
+  "description": "企鹅刷题 V8 三科版：Python 208 题（必做 202）+ 高数上 254 题（必做 189）+ 高数下 156 题（必做 120），共 618 题、119 篇知识点，浏览器内真运行 Python 判题，进度存浏览器本地。",
   "scripts": {
     "build": "vite build",
     "dev": "vite",
@@ -17,18 +17,24 @@
     "@codemirror/state": "6.5.2",
     "@codemirror/view": "6.36.8",
     "@lezer/highlight": "1.2.1",
+    "@tanstack/react-query": "5.75.0",
     "canvas-confetti": "1.9.3",
+    "katex": "0.16.22",
     "lucide-react": "0.468.0",
     "motion": "12.23.12",
     "pyodide": "0.27.7",
     "react": "19.2.5",
     "react-dom": "19.2.5",
-    "style-mod": "4.1.5"
+    "style-mod": "4.1.5",
+    "tailwindcss": "4.1.13",
+    "tailwindcss-safe-area": "1.3.0"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "4.1.13",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^4.4.1",
+    "postcss": "8.5.3",
     "typescript": "^5.6.3",
     "vite": "^6.3.5"
   }

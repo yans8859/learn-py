@@ -1,5 +1,7 @@
+import { Backup, clearExtras } from '../v8/Backup';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { NavGlow, stopParty } from './Aurora';
+import { ReadingPrefs } from '../v8/Toolkit';
 import { api } from '../api';
 import licensesUrl from './licenses.txt?url';
 import auroraUrl from './aurora-img';
@@ -8,8 +10,6 @@ import {
   NotebookTabs,
   SquareTerminal,
   Timer,
-  Download,
-  Upload,
   Sun,
   Moon,
   Blocks,
@@ -18,7 +18,8 @@ import {
   Compass,
   LayoutGrid,
 } from 'lucide-react';
-import { KEY, load, fresh, finish, restore, download, today, redo, record } from './store';
+import { logAnswer } from '../v8/learning';
+import { KEY, load, fresh, finish, redo, record } from './store';
 import { bank, byId } from './bank';
 import { Bird } from './Art';
 import { Context, useApp, Modal, Tabs } from './shared';
@@ -61,30 +62,9 @@ function setSyncedCount(n) {
   } catch {}
 }
 function Preferences({ close }) {
-  const { db, update, patch, toast, go } = useApp(),
-    file = useRef();
+  const { db, update, patch, toast, go, onSubjectChange } = useApp();
   const [prompt, set] = useState(null),
-    [message, say] = useState(''),
     [lic, show] = useState(false);
-  async function choose(e) {
-    try {
-      const f = e.target.files[0];
-      if (!f) return;
-      if (f.size > 12 * 1024 * 1024) throw Error('备份文件过大');
-      const data = restore(await f.text());
-      set({
-        label:
-          '导入的备份包含 ' +
-          Object.keys(data.history).length +
-          ' 道题的记录，将替换当前进度、笔记和设置。',
-        data,
-      });
-    } catch {
-      say('无法读取备份，请选择 V7 或 V6 进度 JSON 或含 attempts 数组的旧版记录。');
-    } finally {
-      e.target.value = '';
-    }
-  }
   const themes = [
     ['clear', '清爽', Sun],
     ['blocks', '积木', Blocks],
@@ -93,6 +73,15 @@ function Preferences({ close }) {
   ];
   return (
     <Modal title="学习设置" close={close}>
+      <h3>学什么</h3>
+      <Tabs
+        items={['Python', '高数上', '高数下']}
+        value="Python"
+        name="学什么"
+        change={(name) =>
+          onSubjectChange(name === '高数上' ? 'gaoshu' : name === '高数下' ? 'gaoshu2' : 'python')
+        }
+      />
       <h3>界面主题</h3>
       <div className="swatches">
         {themes.map(([id, label, I]) => (
@@ -128,37 +117,29 @@ function Preferences({ close }) {
         value={db.goal + ' 题'}
         change={(s) => patch({ goal: parseInt(s) })}
       />
+      <p>Python、高数上、高数下共用计数，三门刷的题一起算。</p>
       <h3>编辑器字号</h3>
       <Tabs
         items={['14', '15', '16', '18', '20']}
         value={'' + db.font}
         change={(s) => patch({ font: +s })}
       />
+      <ReadingPrefs />
       <h3>复习安排</h3>
       <p>
-        首页优先安排错题，每组最多 5 题。独立答对后，按 1、3、7、14、30
+        错题当天重练，参考解析后答对的题次日重做。独立答对后，按 3、7、14、30
         天的间隔安排回顾。同一天多次答对只推进一次。
       </p>
-      <h3>进度与备份</h3>
-      <p>支持导入 V6 和 V7 备份。作答进度会同步保存到空间，换设备打开不丢；草稿、收藏和笔记保存在当前浏览器，可导出备份带走。</p>
+      <Backup subject="python" />
       <div className="row actions">
-        <button
-          className="secondary"
-          onClick={() => download('penguin-progress-' + today() + '.json', JSON.stringify(db))}
-        >
-          <Download />
-          导出备份
-        </button>
-        <button className="secondary" onClick={() => file.current.click()}>
-          <Upload />
-          导入记录
-        </button>
-        <input hidden type="file" accept=".json,application/json" ref={file} onChange={choose} />
         <button
           className="plain bad"
           onClick={() =>
             set({
-              label: '这会清空学习记录、草稿和笔记，包括空间里同步的作答流水。建议先导出备份。',
+              label:
+                '将清空 Python 学习记录、草稿和笔记。' +
+                (window.__PENGUIN_OFFLINE__ ? '' : '同时清空平台的 Python 作答记录。') +
+                '高数上和高数下的进度不受影响。建议先导出备份。',
               data: fresh(),
               reset: true,
             })
@@ -167,7 +148,6 @@ function Preferences({ close }) {
           重置
         </button>
       </div>
-      {message && <p className="bad">{message}</p>}
       {prompt && (
         <div className="hint">
           <p>{prompt.label}</p>
@@ -178,6 +158,7 @@ function Preferences({ close }) {
             <button
               className="primary"
               onClick={() => {
+                void clearExtras('python').catch(() => toast('本机历史未能清除'));
                 suppressSync = true;
                 update(prompt.data);
                 suppressSync = false;
@@ -206,7 +187,7 @@ function Preferences({ close }) {
               .catch(() => show('许可文本加载失败。'));
         }}
       >
-        <summary>企鹅刷题 V7 · 极光版 · 运行说明及许可</summary>
+        <summary>企鹅刷题 V8 · 极光版 · 运行说明及许可</summary>
         <p>
           Python 3.12.7 / Pyodide
           0.27.7。仅支持随包附带的标准库。学习判题忽略行尾空格和制表符，严格判题保留空格。两种模式均允许一个输出末尾换行。每次限时
@@ -217,7 +198,7 @@ function Preferences({ close }) {
     </Modal>
   );
 }
-export function App() {
+export function App({ onSubjectChange, gaoshuToday = 0 }) {
   const [db, rawUpdate] = useState(load),
     [modal, show] = useState(null),
     [pid, pattern] = useState(null),
@@ -260,9 +241,13 @@ export function App() {
     const prev = dbRef.current;
     const next = typeof arg === 'function' ? arg(prev) : arg;
     if (next === prev) return;
+    if (prev.exam && !next.exam && next.report && prev.report !== next.report) {
+      for (const a of next.report.results)
+        void logAnswer('python', a.id, a.text, a.ok, false, { exam: true });
+    }
     dbRef.current = next;
     rawUpdate(next);
-    if (suppressSync) return;
+    if (suppressSync || window.__PENGUIN_OFFLINE__) return;
     for (const [id, h] of Object.entries(next.history)) {
       if (h.n !== (prev.history[id]?.n || 0) + 1 || !byId[id]) continue;
       api
@@ -280,6 +265,7 @@ export function App() {
   };
   // 打开时迁移/补齐服务端 attempts（旧版进度 + 其他设备的新作答）
   useEffect(() => {
+    if (window.__PENGUIN_OFFLINE__) return;
     let alive = true;
     api
       .getProgress()
@@ -292,7 +278,13 @@ export function App() {
         if (!incoming.length) return;
         let d = dbRef.current;
         for (const a of incoming)
-          d = record(d, byId[a.problemId], a.correct, a.viewedSolution, Date.parse(a.createdAt) || Date.now());
+          d = record(
+            d,
+            byId[a.problemId],
+            a.correct,
+            a.viewedSolution,
+            Date.parse(a.createdAt) || Date.now(),
+          );
         dbRef.current = d;
         rawUpdate(d);
         toast('已同步 ' + incoming.length + ' 条作答记录');
@@ -360,7 +352,7 @@ export function App() {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = db.theme;
-    root.dataset.route = route;
+    root.dataset.route = route === 'training' ? 'lab' : route;
     root.dataset.motion = still ? 'off' : 'on';
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim();
@@ -433,6 +425,8 @@ export function App() {
     go,
     open,
     settings,
+    onSubjectChange,
+    gaoshuToday,
     toast,
     pattern,
     scope: scope.current,
@@ -445,11 +439,12 @@ export function App() {
   if (route === 'knowledge') view = <Knowledge />;
   if (route === 'practice' && Object.hasOwn(byId, arg))
     view = <Practice key={arg + '-' + (db.seeds[arg] || 0)} id={arg} />;
-  if (route === 'lab') view = <Practice lab />;
+  if (route === 'lab' || route === 'training') view = <Practice lab />;
   if (route === 'exam') view = <ExamStart />;
   if (route === 'test') view = db.exam ? <Exam /> : db.report ? <Report /> : <ExamStart />;
   if (route === 'result') view = db.report ? <Report /> : <ExamStart />;
-  const current = route === 'practice' ? origin.current.split('/')[0] : route;
+  const current =
+    route === 'training' ? 'lab' : route === 'practice' ? origin.current.split('/')[0] : route;
   const top = (slot) =>
     nav.map(([path, label, I]) => (
       <button
@@ -496,7 +491,7 @@ export function App() {
           浏览器无法保存当前进度，请在设置里导出备份。
         </div>
       )}
-      <main className={'wrap page route-' + route} key={loc}>
+      <main className={'wrap page route-' + (route === 'training' ? 'lab' : route)} key={loc}>
         {view}
       </main>
       <nav className="mobile">{top('bottom')}</nav>

@@ -1,0 +1,472 @@
+/* 高数部分样式：与 Python V7 同款版式（顶栏/极光大卡/学习进度/今日复习/
+   闯关路线/底栏直接复用 v7.css 的类），这里只做三件事：
+   1. Tailwind 只取 theme+utilities，不带 preflight，免得全局重置动到 V7；
+      utilities 不放 layer，否则无层的 V7 元素规则会盖过工具类。
+   2. 颜色变量与 V7 四主题（清爽/积木/纸墨/极光）逐项对齐，
+      高数自己的工具类（--surface/--accent 等）与 V7 类（--ink/--blue 等）
+      在同一主题下取同一套色，两边看起来是一套界面。
+   3. 抵消 V7 全局元素规则与 Tailwind 工具类互相干扰的几处。 */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+}
+
+/* 极光（默认，与 V7 night 一致） */
+.gaoshu-root {
+  color-scheme: dark;
+  --bg: #080f20;
+  --surface: #111d33;
+  --surface2: #1d3860;
+  --text: #f0f5ff;
+  --dim: #adbed9;
+  --border: #233653;
+  --accent: #85beff;
+  --on-accent: #0a1c38;
+  --good: #6ee6c1;
+  --bad: #ff9baf;
+  --gold: #ffcf72;
+  --radius: 23px;
+  --nav-bg: rgba(17, 29, 51, 0.94);
+  --modal-bg: #111d33;
+  background: transparent;
+  color: var(--text);
+  font-family: penguin, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 清爽（与 V7 clear 一致） */
+.gaoshu-root[data-theme="clear"] {
+  color-scheme: light;
+  --bg: #f3f6fb;
+  --surface: #ffffff;
+  --surface2: #eaf2ff;
+  --text: #172a48;
+  --dim: #60718b;
+  --border: #e4eaf3;
+  --accent: #2162e8;
+  --on-accent: #ffffff;
+  --good: #078568;
+  --bad: #c4434d;
+  --gold: #b57014;
+  --nav-bg: rgba(255, 255, 255, 0.94);
+  --modal-bg: #ffffff;
+}
+
+/* 积木（与 V7 blocks 一致） */
+.gaoshu-root[data-theme="blocks"] {
+  color-scheme: light;
+  --bg: #eff9f5;
+  --surface: #ffffff;
+  --surface2: #dbf8ed;
+  --text: #14392e;
+  --dim: #57766c;
+  --border: #d5ebdf;
+  --accent: #047862;
+  --on-accent: #ffffff;
+  --good: #078568;
+  --bad: #c4434d;
+  --gold: #b57014;
+  --nav-bg: rgba(255, 255, 255, 0.94);
+  --modal-bg: #ffffff;
+}
+
+/* 纸墨（与 V7 paper 一致） */
+.gaoshu-root[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #f5f1e9;
+  --surface: #fffdf7;
+  --surface2: #fde9df;
+  --text: #332e2b;
+  --dim: #75695e;
+  --border: #ebe1d4;
+  --accent: #a74440;
+  --on-accent: #ffffff;
+  --good: #078568;
+  --bad: #c4434d;
+  --gold: #b57014;
+  --radius: 17px;
+  --nav-bg: rgba(255, 253, 247, 0.95);
+  --modal-bg: #fffdf7;
+}
+
+@media (max-width: 800px) {
+  .gaoshu-root { --radius: 20px; }
+  .gaoshu-root[data-theme="paper"] { --radius: 17px; }
+}
+
+/* 极光大卡：同一张极光图只取山景部分（企鹅在图右 68% 以外，
+   背景放大到 175% 只露左 57%），叠加函数图像，不与 Python 串味 */
+.gaoshu-root .hero.polar {
+  background: #061435 var(--aurora-img) 0% 50% / 175% auto no-repeat !important;
+}
+.gaoshu-root .polar p {
+  white-space: normal;
+  max-width: 92%;
+}
+
+/* V7 版式类在高数里的对齐恢复：.flex 工具类被下面改成 stretch，
+   统计卡/目标/路线标题这几处要 V7 的 space-between + 居中 */
+.gaoshu-root .stats > .flex,
+.gaoshu-root .goal .flex,
+.gaoshu-root .trail .heading {
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.gaoshu-root .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* 路线小球按钮与今日复习卡：V7 的 display 布局别被按钮重置盖掉 */
+.gaoshu-root .stop {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+}
+.gaoshu-root .plan {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+}
+.gaoshu-root .qrow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+}
+.gaoshu-root .opt {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+}
+.gaoshu-root .panel .filters {
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.gaoshu-root .filters .tabs {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+.gaoshu-root .filters select {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.gaoshu-root .planGo {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.gaoshu-root .plan > span:nth-child(2) {
+  min-width: 0;
+}
+.gaoshu-root .examlink p {
+  max-width: 80%;
+}
+.gaoshu-root .medalbtn,
+.gaoshu-root .subtle {
+  min-height: 0;
+}
+.gaoshu-root .shortcuts button,
+.gaoshu-root .topic button {
+  display: flex;
+  align-items: center;
+}
+.gaoshu-root .switch {
+  display: flex;
+  align-items: center;
+}
+.gaoshu-root .switch span {
+  display: block;
+}
+
+/* 抵消 V7 全局元素规则对高数按钮的影响：:where 保持低特异性，
+   工具类（.flex/.bg-…）仍能盖过这里；顺序在 v7.css 之后，同级胜出。
+   V7 版式按钮（primary/plan/stop 等）不在重置范围内。 */
+:where(.gaoshu-root button:not(.primary, .secondary, .soft, .plan, .stop, .qrow, .opt, .brand, .examtop, .icon, .medalbtn, .subtle, .plain, .back)) {
+  display: inline-block;
+  align-items: normal;
+  justify-content: normal;
+  gap: normal;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: inherit;
+}
+/* V7 的 .flex 带 align-items:center + justify-content:space-between，
+   会让高数 flex 容器里的卡片收缩居中；这里先恢复默认，
+   再把高数用到的对齐工具类以同等特异性重申一遍。 */
+.gaoshu-root .flex {
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+}
+.gaoshu-root .gap-0\.5 { gap: 0.125rem; }
+.gaoshu-root .gap-1 { gap: 0.25rem; }
+.gaoshu-root .gap-1\.5 { gap: 0.375rem; }
+.gaoshu-root .gap-2 { gap: 0.5rem; }
+.gaoshu-root .gap-2\.5 { gap: 0.625rem; }
+.gaoshu-root .gap-3 { gap: 0.75rem; }
+.gaoshu-root .gap-3\.5 { gap: 0.875rem; }
+.gaoshu-root .gap-4 { gap: 1rem; }
+.gaoshu-root .items-center { align-items: center; }
+.gaoshu-root .items-start { align-items: flex-start; }
+.gaoshu-root .items-end { align-items: flex-end; }
+.gaoshu-root .justify-center { justify-content: center; }
+.gaoshu-root .justify-between { justify-content: space-between; }
+
+/* preflight 里高数界面真正用到的几条，限定在根节点内 */
+.gaoshu-root *,
+.gaoshu-root *::before,
+.gaoshu-root *::after {
+  box-sizing: border-box;
+}
+:where(.gaoshu-root) button,
+:where(.gaoshu-root) input,
+:where(.gaoshu-root) select {
+  font: inherit;
+  color: inherit;
+}
+:where(.gaoshu-root) button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:where(.gaoshu-root) input {
+  margin: 0;
+}
+:where(.gaoshu-root) p {
+  margin: 0;
+}
+:where(.gaoshu-root) button,
+:where(.gaoshu-root) [role="button"],
+:where(.gaoshu-root) select,
+:where(.gaoshu-root) summary,
+:where(.gaoshu-root) input:not([type="checkbox"], [type="radio"]) {
+  min-height: 2.25rem;
+}
+
+.gaoshu-root .katex { font-size: 1.04em; color: inherit; }
+.gaoshu-root .tex { white-space: nowrap; }
+.gaoshu-root .tex-line { margin: 0 0 0.45em; line-height: 1.75; }
+.gaoshu-root .tex-line:last-child { margin-bottom: 0; }
+
+@keyframes gaoshu-pop {
+  from { transform: scale(0.96); opacity: 0.4; }
+  to { transform: scale(1); opacity: 1; }
+}
+.gaoshu-root .pop { animation: gaoshu-pop 200ms ease-out; }
+
+@keyframes gaoshu-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+.gaoshu-root .shake { animation: gaoshu-shake 220ms ease-in-out; }
+
+/* 共用设置里关掉动态效果时，高数这边同样停 */
+.gaoshu-root[data-motion="off"] .pop,
+.gaoshu-root[data-motion="off"] .shake {
+  animation: none;
+}
+.gaoshu-root[data-motion="off"] * {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gaoshu-root .pop, .gaoshu-root .shake { animation: none; }
+  .gaoshu-root * { transition: none !important; }
+}
+
+/* 整道大题：手写板、自评步骤。颜色全走主题变量，四主题自动跟随 */
+.gaoshu-root .big-how {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--dim);
+}
+.gaoshu-root .big-work,
+.gaoshu-root .big-solution,
+.gaoshu-root .big-note {
+  margin-top: 14px;
+  padding: 18px;
+}
+.gaoshu-root .big-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.gaoshu-root .big-tools .tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+}
+.gaoshu-root .big-tools .soft {
+  display: inline-flex;
+  align-items: center;
+}
+.gaoshu-root .big-tools .soft.big-on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.gaoshu-root .big-tools .soft:disabled {
+  opacity: 0.45;
+}
+.gaoshu-root .big-canvas {
+  display: block;
+  width: 100%;
+  height: min(62vh, 520px);
+  min-height: 340px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--text);
+  background:
+    linear-gradient(color-mix(in srgb, var(--dim) 32%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--dim) 18%, transparent) 1px, transparent 1px),
+    var(--surface2);
+  background-size: 28px 28px;
+  touch-action: none;
+  cursor: crosshair;
+}
+.gaoshu-root .big-board-full {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg);
+}
+.gaoshu-root .big-board-full .big-canvas {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.gaoshu-root .big-board-full textarea {
+  flex: 1;
+}
+.gaoshu-root .big-symbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.gaoshu-root .big-symbols button {
+  min-width: 40px;
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface2);
+  color: var(--text);
+  font-size: 16px;
+}
+.gaoshu-root .big-draft-note {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.gaoshu-root .big-sol-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.gaoshu-root .big-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 14px;
+}
+.gaoshu-root .big-step {
+  display: flex;
+  min-width: 0;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 13px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  cursor: pointer;
+  line-height: 1.75;
+  font-size: 15px;
+}
+.gaoshu-root .big-step.got {
+  border-color: var(--good);
+  background: color-mix(in srgb, var(--good) 10%, transparent);
+}
+.gaoshu-root .big-step input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  margin-top: 3px;
+  flex-shrink: 0;
+  accent-color: var(--good);
+}
+.gaoshu-root .big-step-body {
+  min-width: 0;
+  flex: 1;
+  display: block;
+}
+.gaoshu-root .big-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--dim);
+  margin-bottom: 3px;
+}
+.gaoshu-root .big-step-head em {
+  font-style: normal;
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold) 16%, transparent);
+  border-radius: 7px;
+  padding: 1px 8px;
+}
+.gaoshu-root .big-step-head svg {
+  color: var(--good);
+}
+.gaoshu-root .big-score {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 15px;
+}
+.gaoshu-root .big-score b {
+  font-size: 30px;
+  color: var(--accent);
+}
+.gaoshu-root .big-score span {
+  font-size: 13px;
+  color: var(--dim);
+}
+.gaoshu-root .big-final {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* 首页整道大题入口：桌面占满一行，手机在今日复习下、闯关路线上 */
+.gaoshu-root .home .big-entry { grid-column: 1 / -1; }

@@ -1,3 +1,5 @@
+import { Dashboard, Switcher } from '../v8/Hub';
+import { Bookmarks, BookmarkToggle, ReviewSummary } from '../v8/Toolkit';
 import { useState, useRef, useEffect } from 'react';
 import {
   ChevronRight,
@@ -38,7 +40,7 @@ import {
 import { Sparkles, Medal, Star, MountainSnow, Snowflake, Gem, Rocket } from 'lucide-react';
 import { motion } from 'motion/react';
 import { Aurora } from './Aurora';
-import { awards, starsFor, reviewPlan } from './goals';
+import { awards, starsFor } from './goals';
 import { Bird } from './Art';
 import { Penguin3D } from './Penguin3D';
 import { Snippet } from './editor';
@@ -63,7 +65,7 @@ const subs = [
   '推导式与格式化',
   '集合运算与数据配对',
   '递归、文件和异常处理',
-  '判题题型与严格判题',
+  '期末题型与严格判题',
 ];
 const levels = LEVELS.map((l, i) => ({
   ...l,
@@ -74,108 +76,9 @@ const levels = LEVELS.map((l, i) => ({
   req: required.filter((p) => p.level === l.level),
 }));
 const doneCount = (items, d) => items.filter((p) => isDone(d.history[p.id])).length;
-function Ring({ value, max }) {
-  const { still } = useApp();
-  const pct = Math.round((value * 100) / max);
-  return (
-    <div className="ring">
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r="43" stroke="var(--track)" />
-        <motion.circle
-          initial={still ? false : { strokeDashoffset: 100 }}
-          animate={{ strokeDashoffset: 100 - pct }}
-          transition={{ duration: still ? 0 : 1, ease: [0.22, 1, 0.36, 1] }}
-          cx="50"
-          cy="50"
-          r="43"
-          stroke="var(--blue)"
-          pathLength="100"
-          strokeDasharray="100 100"
-          style={{ strokeLinecap: value ? 'round' : 'butt' }}
-        />
-      </svg>
-      <b>
-        {pct}
-        <small>%</small>
-      </b>
-    </div>
-  );
-}
-function Stats({ onMedals }) {
-  const { db, go, settings } = useApp();
-  const h = Object.values(db.history),
-    solved = doneCount(required, db),
-    attempts = h.reduce((a, b) => a + b.n, 0),
-    wins = h.reduce((a, b) => a + b.wins, 0);
-  const count = db.days[today()]?.length || 0;
-  let offset = db.days[today()]?.length ? 0 : 1,
-    streak = 0;
-  while (db.days[daysAgo(offset + streak)]?.length) streak++;
-  return (
-    <section className="panel stats">
-      <div className="flex">
-        <h2>学习进度</h2>
-        <div className="row">
-          <span className="streak">
-            <Flame size={16} fill="#ffae45" />
-            连续 {streak} 天
-          </span>
-          <button className="medalbtn" onClick={onMedals}>
-            <Medal size={16} />
-            勋章
-          </button>
-        </div>
-      </div>
-      <div className="totals">
-        <Ring value={solved} max={required.length} />
-        <div className="data">
-          <b>
-            {solved}
-            <small> / {required.length}</small>
-          </b>
-          <small>已掌握</small>
-        </div>
-        <div className="data">
-          <b>{attempts ? Math.round((wins * 100) / attempts) + '%' : '—'}</b>
-          <small>正确率</small>
-        </div>
-      </div>
-      <div className="goal">
-        <div className="flex">
-          <button className="plain" onClick={settings}>
-            今日目标 <SlidersHorizontal size={14} />
-          </button>
-          <b>
-            {count} <small>/ {db.goal} 题</small>
-          </b>
-        </div>
-        <div className="bar">
-          <i style={{ width: Math.min(100, (count / db.goal) * 100) + '%' }} />
-        </div>
-        <div className="days">
-          {Array.from({ length: 7 }, (_, i) => {
-            const date = daysAgo(6 - i),
-              n = db.days[date]?.length || 0;
-            return (
-              <div className={i === 6 ? 'now' : ''} key={i} title={date + ' · ' + n + ' 题'}>
-                <span className={n ? 'hit' : ''}>
-                  {n ? <Check size={15} /> : new Date(date + 'T00:00:00').getDate()}
-                </span>
-                <small>
-                  {i === 6 ? '今天' : '日一二三四五六'[new Date(date + 'T00:00:00').getDay()]}
-                </small>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
 export function Home() {
-  const { db, go, open, setFilters, patch } = useApp();
-  const [medals, showMedals] = useState(false),
-    plan = reviewPlan(db);
+  const { db, go, open, setFilters, patch, onSubjectChange, gaoshuToday, settings } = useApp();
+  const [medals, showMedals] = useState(false);
   const candidate = required.find((p) => !isDone(db.history[p.id])),
     next = candidate || bank[0],
     active = levels[next.level - 1];
@@ -195,7 +98,8 @@ export function Home() {
     go('bank');
   }
   return (
-    <div className="home">
+    <div className="home v-home">
+      <Switcher subject="python" change={onSubjectChange} />
       <div className="hero polar">
         <Aurora />
         <div className="hero-copy">
@@ -212,22 +116,26 @@ export function Home() {
             {candidate ? active.name : '全关通关！'}
           </h1>
           <p>{candidate ? active.sub : '再来一道随机题，保持手感。'}</p>
-          <button
-            className="primary"
-            onClick={() => (candidate ? open(next.id, active.items) : random())}
-          >
+          <button className="primary" onClick={() => (candidate ? open(next.id, active.items) : random())}>
             {candidate ? (Object.keys(db.history).length ? '继续学习' : '开始闯关') : '随机练习'}
             <ArrowRight size={19} />
           </button>
         </div>
       </div>
-      <Stats onMedals={() => showMedals(true)} />
+      <Dashboard
+        subject="python"
+        articles={PATTERNS}
+        bank={bank}
+        hist={db.history}
+        settings={settings}
+        days={Object.fromEntries(Object.entries(db.days).map(([d, list]) => [d, list.length]))}
+        goal={db.goal}
+        count={(db.days[today()]?.length || 0) + gaoshuToday}
+        medals={() => showMedals(true)}
+        practice={(list, i = 0) => open(list[i].id, list)}
+        special={() => go('training')}
+      />
       {medals && <MedalRoom close={() => showMedals(false)} />}
-      {plan.list.length > 0 && (
-        <div className="handsetPlan">
-          <Plan plan={plan} />
-        </div>
-      )}
       <div className="trail panel">
         <div className="flex heading">
           <h2>
@@ -299,7 +207,6 @@ export function Home() {
         </div>
       </div>
       <aside>
-        <Plan plan={plan} />
         <section className="panel examlink">
           <div>
             <span className="eyebrow">
@@ -339,7 +246,7 @@ export function Home() {
             </button>
           ))}
         </section>
-        <div className="sidefoot">Python 3.12 · 极光版 V7</div>
+        <div className="sidefoot">Python 3.12 · 企鹅刷题 V8</div>
       </aside>
       {preview && (
         <Modal title={'第 ' + pad(preview.level) + ' 关'} close={() => setPreview(null)}>
@@ -360,32 +267,6 @@ export function Home() {
     </div>
   );
 }
-function Plan({ plan }) {
-  const { open } = useApp(),
-    available = !!plan.list.length;
-  const pick = () => {
-    const list = available ? plan.list : bank.slice(0, 5);
-    open(list[0].id, list);
-  };
-  return (
-    <button className="panel plan" onClick={pick}>
-      <span className="tile">
-        <Sparkles />
-      </span>
-      <span>
-        <b>{available ? '今日复习' : '热身练习'}</b>
-        <small>
-          {available
-            ? '错题 ' + plan.wrong.length + ' 道 · 回顾 ' + plan.due.length + ' 道'
-            : '从基础开始，练习 5 道题'}
-        </small>
-      </span>
-      <span className="planGo">
-        {available ? '练 ' + plan.list.length + ' 题' : '开始'} <ChevronRight />
-      </span>
-    </button>
-  );
-}
 function MedalRoom({ close }) {
   const { db } = useApp();
   const items = awards(db);
@@ -399,8 +280,7 @@ function MedalRoom({ close }) {
         </div>
         <p>
           每关独立完成三分之一、三分之二和全部题目时，各点亮一颗星。当前共获得{' '}
-          <b>{levels.reduce((s, l) => s + starsFor(doneCount(l.req, db), l.req.length), 0)} / 27</b>{' '}
-          颗星。
+          <b>{levels.reduce((s, l) => s + starsFor(doneCount(l.req, db), l.req.length), 0)} / 27</b> 颗星。
         </p>
       </div>
       <div className="awardGrid">
@@ -485,6 +365,9 @@ export function Library({ level, review }) {
   return (
     <div className={'narrow library ' + (l ? 'levelpage' : '')}>
       {l && <Top label="返回地图" />}
+      {review && (
+        <ReviewSummary subject="python" bank={bank} hist={db.history} practice={(l) => open(l[0].id, l)} />
+      )}
       <div className="pageTitle">
         <div>
           {l && <span className="eyebrow">第 {pad(level)} 关</span>}
@@ -632,6 +515,7 @@ export function Knowledge() {
           />
         </label>
       </div>
+      <Bookmarks subject="python" articles={PATTERNS} open={pattern} />
       <div className="kinds">
         {['速记', '知识点'].map((m, i) => (
           <button key={m} onClick={() => switcher(m)} aria-pressed={mode === m}>
@@ -758,6 +642,7 @@ export function Pattern({ id, close }) {
     related = bank.filter((q) => q.patternId === id);
   return (
     <Modal title={p.title} close={close} wide>
+      <BookmarkToggle subject="python" id={id} />
       <p>{p.oneLiner}</p>
       {p.examCode && <Tabs items={['原理版', '考试版']} value={code} change={setCode} />}
       <Snippet code={code === '考试版' ? p.examCode : p.code} />

@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+from time import perf_counter
 import traceback
 import reprlib
 from contextlib import redirect_stdout, redirect_stderr
@@ -71,6 +72,7 @@ def run_case(source, case):
     env = {'__name__': '__main__', '__file__': 'main.py', '__builtins__': dict(vars(builtins))}
     original = sys.stdin, os.getcwd()
     result = {}
+    started = perf_counter()
     try:
         with tempfile.TemporaryDirectory() as tmp, redirect_stdout(out), redirect_stderr(err):
             try:
@@ -100,6 +102,7 @@ def run_case(source, case):
         line = getattr(error, 'lineno', None) or (tb[-1].lineno if tb else None)
         message = error.msg if isinstance(error, SyntaxError) else str(error)
         result.update(kind=type(error).__name__, line=line, message=message[:750])
+    result['elapsedMs'] = round(1000 * (perf_counter() - started), 2)
     result.update(output=out.getvalue(), stderr=err.getvalue()[:1600])
     return result
 

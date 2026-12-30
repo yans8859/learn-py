@@ -1,11 +1,23 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./v7/V7App";
+import { SubjectApp } from "./SubjectApp";
 import "./v7/v7.css";
+import "./gaoshu/theme.css";
+import "katex/dist/katex.min.css";
+import "./v8/design.css";
 import "./fonts.css";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, staleTime: Infinity, refetchOnWindowFocus: false },
+  },
+});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <QueryClientProvider client={queryClient}>
+      <SubjectApp />
+    </QueryClientProvider>
   </StrictMode>,
 );

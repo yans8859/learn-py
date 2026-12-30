@@ -1,0 +1,340 @@
+// 整道大题（高数下）：每关 4 道，共 24 道。整页手写/打字作答，
+// 写完对照分步标准解答逐项自评（总分 10）。opt 恒 true，不计必做分母。
+import { b, r, type Q } from "./mk";
+
+export const big2: Q[] = [
+  b(1, "hbig1-1", {
+    title: "微分方程大题 · 可分离变量",
+    stem: r`求微分方程 $\dfrac{dy}{dx}=2xy$ 满足初始条件 $y(0)=3$ 的特解。`,
+    answer: r`$y=3e^{x^2}$`,
+    explain: r`套路：可分离变量先把 $y$ 的项移到一边、$x$ 的项移到另一边，两边积分，再用初始条件定常数。`,
+    steps: [
+      { points: 3, text: r`分离变量（$y\ne0$ 时）：$\dfrac{dy}{y}=2x\,dx$。` },
+      { points: 3, text: r`两边积分：$\ln|y|=x^2+C_1$，即 $y=Ce^{x^2}$（$C\ne0$；$y\equiv0$ 也是解，含在 $C=0$ 里）。` },
+      { points: 2, text: r`代入 $y(0)=3$ 得 $C=3$。` },
+      { points: 2, text: r`特解 $y=3e^{x^2}$。` },
+    ],
+    kp: "ode-separable", src: "整道大题 · 可分离变量方程",
+  }),
+  b(1, "hbig1-2", {
+    title: "微分方程大题 · 二阶非齐次",
+    stem: r`求微分方程 $y''-2y'+y=e^x$ 的通解。`,
+    answer: r`$y=(C_1+C_2x)e^x+\dfrac{x^2}{2}e^x$`,
+    explain: r`套路：先齐次通解，再设特解——右端 $e^x$ 的指数 1 是二重特征根，特解要乘 $x^2$：$y^*=Ax^2e^x$。`,
+    steps: [
+      { points: 3, text: r`特征方程 $r^2-2r+1=0$，二重根 $r=1$，齐次通解 $Y=(C_1+C_2x)e^x$。` },
+      { points: 3, text: r`右端 $e^x$ 中指数 1 是二重特征根，设特解 $y^*=Ax^2e^x$（乘 $x^2$，不是 $x$）。` },
+      { points: 2, text: r`代入方程：$y^{*\prime\prime}-2y^{*\prime}+y^*=2Ae^x=e^x$，得 $A=\dfrac12$。` },
+      { points: 2, text: r`通解 $y=(C_1+C_2x)e^x+\dfrac{x^2}{2}e^x$。` },
+    ],
+    kp: "ode-const", src: "整道大题 · 二阶常系数非齐次",
+  }),
+  b(2, "hbig2-1", {
+    title: "空间解析大题 · 平面方程与距离",
+    stem: r`求过三点 $A(1,0,0)$、$B(0,1,0)$、$C(0,0,1)$ 的平面方程，并求原点到该平面的距离。`,
+    answer: r`平面 $x+y+z=1$，距离 $\dfrac{1}{\sqrt3}$`,
+    explain: r`套路：平面先抓法向量——$\overrightarrow{AB}\times\overrightarrow{AC}$；距离用点到平面公式 $\dfrac{|Ax_0+By_0+Cz_0+D|}{\sqrt{A^2+B^2+C^2}}$。`,
+    steps: [
+      { points: 3, text: r`$\overrightarrow{AB}=(-1,1,0)$，$\overrightarrow{AC}=(-1,0,1)$，法向量 $\boldsymbol{n}=\overrightarrow{AB}\times\overrightarrow{AC}=(1,1,1)$。` },
+      { points: 3, text: r`平面过 $A(1,0,0)$：$(x-1)+(y-0)+(z-0)=0$，即 $x+y+z=1$。` },
+      { points: 2, text: r`原点到平面距离 $d=\dfrac{|0+0+0-1|}{\sqrt{1^2+1^2+1^2}}$。` },
+      { points: 2, text: r`$d=\dfrac{1}{\sqrt3}=\dfrac{\sqrt3}{3}$。` },
+    ],
+    kp: "plane-line", src: "整道大题 · 平面方程",
+  }),
+  b(2, "hbig2-2", {
+    title: "空间解析大题 · 直线与平面",
+    stem: r`直线 $L$：$\begin{cases}x=1+2t\\ y=-1+t\\ z=2t\end{cases}$，平面 $\Pi$：$x+2y+2z=7$。
+（1）求 $L$ 与 $\Pi$ 的交点；
+（2）求 $L$ 与 $\Pi$ 的夹角 $\varphi$ 的正弦值。`,
+    answer: r`交点 $(3,0,2)$，$\sin\varphi=\dfrac89$`,
+    explain: r`套路：交点把参数方程代入平面解 $t$；线面夹角用方向向量与法向量：$\sin\varphi=\dfrac{|\boldsymbol{s}\cdot\boldsymbol{n}|}{|\boldsymbol{s}||\boldsymbol{n}|}$。`,
+    steps: [
+      { points: 3, text: r`把 $L$ 的参数方程代入 $\Pi$：$(1+2t)+2(-1+t)+2(2t)=7$，化简 $8t=8$，$t=1$。` },
+      { points: 2, text: r`交点为 $t=1$ 时的点 $(3,0,2)$。` },
+      { points: 3, text: r`$L$ 的方向向量 $\boldsymbol{s}=(2,1,2)$，$\Pi$ 的法向量 $\boldsymbol{n}=(1,2,2)$，$\boldsymbol{s}\cdot\boldsymbol{n}=2+2+4=8$。` },
+      { points: 2, text: r`$\sin\varphi=\dfrac{|\boldsymbol{s}\cdot\boldsymbol{n}|}{|\boldsymbol{s}||\boldsymbol{n}|}=\dfrac{8}{3\times3}=\dfrac89$。` },
+    ],
+    kp: "dist-angle", src: "整道大题 · 直线与平面",
+  }),
+  b(3, "hbig3-1", {
+    title: "多元微分大题 · 隐函数偏导与切平面",
+    stem: r`方程 $x^2+y^2+z^2=9$ 在点 $(1,2,2)$ 附近确定隐函数 $z=z(x,y)$。
+（1）求 $\dfrac{\partial z}{\partial x}$、$\dfrac{\partial z}{\partial y}$ 在该点的值；
+（2）求曲面在该点的切平面方程。`,
+    answer: r`$z_x=-\dfrac12$，$z_y=-1$，切平面 $x+2y+2z=9$`,
+    explain: r`套路：隐函数偏导公式 $z_x=-\dfrac{F_x}{F_z}$；切平面法向量就是梯度 $(F_x,F_y,F_z)$。`,
+    steps: [
+      { points: 2, text: r`令 $F(x,y,z)=x^2+y^2+z^2-9$，则 $F_x=2x$，$F_y=2y$，$F_z=2z$。` },
+      { points: 3, text: r`$z_x=-\dfrac{F_x}{F_z}=-\dfrac{x}{z}$，$z_y=-\dfrac{F_y}{F_z}=-\dfrac{y}{z}$；代入 $(1,2,2)$ 得 $z_x=-\dfrac12$，$z_y=-1$。` },
+      { points: 3, text: r`切平面法向量为梯度 $(F_x,F_y,F_z)$ 在该点的值 $(2,4,4)$，方向可取 $(1,2,2)$。` },
+      { points: 2, text: r`切平面：$(x-1)+2(y-2)+2(z-2)=0$，即 $x+2y+2z=9$。` },
+    ],
+    kp: "chain-implicit", src: "整道大题 · 隐函数与切平面",
+  }),
+  b(3, "hbig3-2", {
+    title: "多元极值大题 · 拉格朗日乘数",
+    stem: r`求函数 $f(x,y)=xy$ 在条件 $x^2+y^2=2$ 下的最大值与最小值。`,
+    answer: r`最大值 $1$（$(1,1)$、$(-1,-1)$），最小值 $-1$（$(1,-1)$、$(-1,1)$）`,
+    explain: r`套路：条件极值用拉格朗日乘数法——构造 $L=f+\lambda\varphi$，三个偏导为零联立，解出驻点再比较函数值。`,
+    steps: [
+      { points: 3, text: r`构造 $L(x,y,\lambda)=xy+\lambda(x^2+y^2-2)$，令偏导为零：$y+2\lambda x=0$，$x+2\lambda y=0$，$x^2+y^2=2$。` },
+      { points: 3, text: r`前两式相乘或代入得 $x^2=y^2$（$\lambda=-\dfrac{y}{2x}=-\dfrac{x}{2y}$，且 $x,y$ 不同时为零）；结合 $x^2+y^2=2$ 得 $|x|=|y|=1$。` },
+      { points: 2, text: r`驻点四个：$(1,1)$、$(-1,-1)$、$(1,-1)$、$(-1,1)$。` },
+      { points: 2, text: r`比较函数值：$f=1,1,-1,-1$，故最大值 $1$，最小值 $-1$。` },
+    ],
+    kp: "multi-extreme", src: "整道大题 · 条件极值",
+  }),
+  b(4, "hbig4-1", {
+    title: "重积分大题 · 极坐标",
+    stem: r`计算二重积分 $\iint\limits_D\sqrt{x^2+y^2}\,d\sigma$，其中 $D$ 是圆盘 $x^2+y^2\le1$。`,
+    answer: r`$\dfrac{2\pi}{3}$`,
+    explain: r`套路：区域是圆盘、被积函数含 $\sqrt{x^2+y^2}$，换极坐标：$\sqrt{x^2+y^2}=r$，面积元素 $d\sigma=r\,dr\,d\theta$，别漏那个 $r$。`,
+    steps: [
+      { points: 3, text: r`换极坐标：$x=r\cos\theta$，$y=r\sin\theta$，$\sqrt{x^2+y^2}=r$，$d\sigma=r\,dr\,d\theta$。` },
+      { points: 3, text: r`区域 $D$：$0\le\theta\le2\pi$，$0\le r\le1$，积分化为 $\int_0^{2\pi}d\theta\int_0^1r\cdot r\,dr$。` },
+      { points: 2, text: r`内层 $\int_0^1r^2dr=\dfrac13$。` },
+      { points: 2, text: r`结果 $2\pi\cdot\dfrac13=\dfrac{2\pi}{3}$。` },
+    ],
+    kp: "double-polar", src: "整道大题 · 二重积分极坐标",
+    verify: "integrate(integrate(r*r,(r,0,1)),(t,0,2*pi))|2*pi/3",
+  }),
+  b(4, "hbig4-2", {
+    title: "重积分大题 · 交换积分次序",
+    stem: r`计算累次积分 $\int_0^1dx\int_x^1e^{y^2}\,dy$。`,
+    answer: r`$\dfrac{e-1}{2}$`,
+    explain: r`套路：$e^{y^2}$ 的原函数写不出来，先画区域交换次序，让内层积分带出因子 $y$，凑成 $ye^{y^2}$ 可积。`,
+    steps: [
+      { points: 3, text: r`积分区域：$0\le x\le1$，$x\le y\le1$，是直线 $y=x$ 上方、$y=1$ 下方的三角形；$e^{y^2}$ 对 $y$ 积不出来，必须换序。` },
+      { points: 3, text: r`交换次序：$0\le y\le1$，$0\le x\le y$，原式 $=\int_0^1dy\int_0^ye^{y^2}dx=\int_0^1ye^{y^2}dy$。` },
+      { points: 2, text: r`凑微分：$\int_0^1ye^{y^2}dy=\dfrac12\int_0^1e^{y^2}d(y^2)=\dfrac12\left[e^{y^2}\right]_0^1$。` },
+      { points: 2, text: r`结果 $\dfrac{e-1}{2}$。` },
+    ],
+    kp: "double-change", src: "整道大题 · 交换积分次序",
+    verify: "integrate(y*exp(y**2),(y,0,1))|(exp(1)-1)/2",
+  }),
+  b(5, "hbig5-1", {
+    title: "曲线积分大题 · 格林公式",
+    stem: r`计算曲线积分 $\oint\limits_C-y^3\,dx+x^3\,dy$，其中 $C$ 是圆周 $x^2+y^2=1$，取逆时针方向。`,
+    answer: r`$\dfrac{3\pi}{2}$`,
+    explain: r`套路：封闭曲线先想格林公式——$\oint_C Pdx+Qdy=\iint_D\left(\dfrac{\partial Q}{\partial x}-\dfrac{\partial P}{\partial y}\right)d\sigma$，逆时针为正向。`,
+    steps: [
+      { points: 2, text: r`$C$ 封闭且取正向（逆时针），$P=-y^3$，$Q=x^3$ 在圆盘上处处可微，可用格林公式。` },
+      { points: 3, text: r`$\dfrac{\partial Q}{\partial x}=3x^2$，$\dfrac{\partial P}{\partial y}=-3y^2$，差为 $3x^2+3y^2=3(x^2+y^2)$。` },
+      { points: 3, text: r`化为二重积分并换极坐标：$\iint_D3(x^2+y^2)d\sigma=\int_0^{2\pi}d\theta\int_0^13r^2\cdot r\,dr$。` },
+      { points: 2, text: r`$=2\pi\cdot3\cdot\dfrac14=\dfrac{3\pi}{2}$。` },
+    ],
+    kp: "line2-green", src: "整道大题 · 格林公式",
+    verify: "integrate(integrate(3*r**3,(r,0,1)),(t,0,2*pi))|3*pi/2",
+  }),
+  b(5, "hbig5-2", {
+    title: "曲面积分大题 · 高斯公式",
+    stem: r`计算曲面积分 $\iint\limits_\Sigma x\,dydz+y\,dzdx+z\,dxdy$，其中 $\Sigma$ 是球面 $x^2+y^2+z^2=1$ 的外侧。`,
+    answer: r`$4\pi$`,
+    explain: r`套路：封闭曲面取外侧先想高斯公式——化成三重积分 $\iiint_\Omega\left(\dfrac{\partial P}{\partial x}+\dfrac{\partial Q}{\partial y}+\dfrac{\partial R}{\partial z}\right)dv$。`,
+    steps: [
+      { points: 2, text: r`$\Sigma$ 封闭且取外侧，$P=x$，$Q=y$，$R=z$ 处处可微，可用高斯公式。` },
+      { points: 3, text: r`散度 $\dfrac{\partial P}{\partial x}+\dfrac{\partial Q}{\partial y}+\dfrac{\partial R}{\partial z}=1+1+1=3$。` },
+      { points: 3, text: r`原式 $=\iiint_\Omega3\,dv=3\times$ 单位球体积 $=3\cdot\dfrac43\pi\cdot1^3$。` },
+      { points: 2, text: r`结果 $4\pi$。` },
+    ],
+    kp: "surf2-gauss", src: "整道大题 · 高斯公式",
+  }),
+  b(6, "hbig6-1", {
+    title: "幂级数大题 · 收敛域与和函数",
+    stem: r`求幂级数 $\sum\limits_{n=1}^{\infty}\dfrac{x^n}{n}$ 的收敛域与和函数。`,
+    answer: r`收敛域 $[-1,1)$，和函数 $-\ln(1-x)$`,
+    explain: r`套路：先求半径，再单独查两端点；和函数对 $\sum x^n$ 逐项积分（积分后除以 $n$ 正好对上）。`,
+    steps: [
+      { points: 2, text: r`比值法：$\lim\limits_{n\to\infty}\left|\dfrac{a_{n+1}}{a_n}\right|=\lim\dfrac{n}{n+1}=1$，收敛半径 $R=1$，$|x|<1$ 时收敛。` },
+      { points: 3, text: r`查端点：$x=1$ 时为调和级数 $\sum\dfrac1n$，发散；$x=-1$ 时为交错级数 $\sum\dfrac{(-1)^n}{n}$，由莱布尼茨判别法收敛。收敛域 $[-1,1)$。` },
+      { points: 3, text: r`$|x|<1$ 时 $\sum\limits_{n=0}^{\infty}x^n=\dfrac1{1-x}$，逐项积分：$\sum\limits_{n=1}^{\infty}\dfrac{x^n}{n}=\int_0^x\dfrac{dt}{1-t}$。` },
+      { points: 2, text: r`和函数 $S(x)=-\ln(1-x)$，$x\in[-1,1)$（端点 $x=-1$ 处由连续性 $S(-1)=-\ln2$）。` },
+    ],
+    kp: "power-sum", src: "整道大题 · 幂级数收敛域与和函数",
+  }),
+  b(6, "hbig6-2", {
+    title: "级数展开大题 · 反正切展开",
+    stem: r`（1）将 $f(x)=\dfrac{1}{1+x^2}$ 展开成 $x$ 的幂级数，并指出收敛域；
+（2）由此写出 $\arctan x$ 的幂级数展开式与收敛域。`,
+    answer: r`$\dfrac1{1+x^2}=\sum(-1)^nx^{2n}$（$|x|<1$）；$\arctan x=\sum\dfrac{(-1)^nx^{2n+1}}{2n+1}$（$|x|\le1$）`,
+    explain: r`套路：套几何级数 $\dfrac1{1+u}=\sum(-1)^nu^n$（$|u|<1$），令 $u=x^2$；$\arctan x$ 是它的积分，逐项积分后单独查端点。`,
+    steps: [
+      { points: 3, text: r`$\dfrac1{1+u}=\sum\limits_{n=0}^{\infty}(-1)^nu^n$（$|u|<1$），令 $u=x^2$ 得 $\dfrac1{1+x^2}=\sum\limits_{n=0}^{\infty}(-1)^nx^{2n}$。` },
+      { points: 2, text: r`收敛条件 $|x^2|<1$ 即 $|x|<1$；$x=\pm1$ 时通项 $(-1)^n$ 不趋于 0，发散。收敛域 $(-1,1)$。` },
+      { points: 3, text: r`$\arctan x=\int_0^x\dfrac{dt}{1+t^2}=\sum\limits_{n=0}^{\infty}(-1)^n\dfrac{x^{2n+1}}{2n+1}$（逐项积分）。` },
+      { points: 2, text: r`$x=\pm1$ 时为交错级数 $\sum\dfrac{(-1)^n}{2n+1}$ 型，由莱布尼茨判别法收敛，故 $\arctan x$ 展开的收敛域为 $[-1,1]$。` },
+    ],
+    kp: "taylor-expand", src: "整道大题 · 幂级数展开",
+  }),
+  // ---- 加倍新增（每关再 2 道，题型与已有两道拉开） ----
+  b(1, "hbig1-3", {
+    title: "微分方程大题 · 一阶线性积分因子",
+    stem: r`求微分方程 $y'-\dfrac1x y=x$（$x>0$）满足初始条件 $y(1)=2$ 的特解。`,
+    answer: r`$y=x^2+x$`,
+    explain: r`套路：一阶线性 $y'+P(x)y=Q(x)$，积分因子 $\mu=e^{\int Pdx}$；这里 $P(x)=-\dfrac1x$，$\mu=\dfrac1x$，乘完左边是 $\left(\dfrac yx\right)'$。`,
+    steps: [
+      { points: 3, text: r`写成标准形 $y'-\dfrac1x y=x$，$P(x)=-\dfrac1x$，积分因子 $\mu=e^{\int-\frac1xdx}=e^{-\ln x}=\dfrac1x$（$x>0$）。` },
+      { points: 3, text: r`两边乘 $\dfrac1x$：$\dfrac{y'}{x}-\dfrac{y}{x^2}=1$，左边正是 $\left(\dfrac yx\right)'$。` },
+      { points: 2, text: r`积分得 $\dfrac yx=x+C$，通解 $y=x^2+Cx$。` },
+      { points: 2, text: r`代入 $y(1)=2$：$1+C=2$，$C=1$，特解 $y=x^2+x$。` },
+    ],
+    kp: "ode-linear", src: "整道大题 · 一阶线性方程",
+    verify: "diff(x**2+x,x)-(x**2+x)/x|x",
+  }),
+  b(1, "hbig1-4", {
+    title: "微分方程大题 · 齐次方程",
+    stem: r`求微分方程 $\dfrac{dy}{dx}=\dfrac{x+y}{x}$ 的通解。`,
+    answer: r`$y=x\ln|x|+Cx$`,
+    explain: r`套路：右端是 $\dfrac yx$ 的函数（齐次方程），令 $u=\dfrac yx$，则 $y'=u+xu'$，化成可分离变量。`,
+    steps: [
+      { points: 3, text: r`右端 $=1+\dfrac yx$，是齐次方程。令 $u=\dfrac yx$，即 $y=ux$，则 $y'=u+xu'$。` },
+      { points: 3, text: r`代入：$u+xu'=1+u$，化简得 $xu'=1$，即 $\dfrac{du}{dx}=\dfrac1x$。` },
+      { points: 2, text: r`分离积分：$u=\ln|x|+C$。` },
+      { points: 2, text: r`回代 $u=\dfrac yx$，通解 $y=x\ln|x|+Cx$。` },
+    ],
+    kp: "ode-homog", src: "整道大题 · 齐次方程",
+  }),
+  b(2, "hbig2-3", {
+    title: "空间解析大题 · 三角形面积与夹角",
+    stem: r`已知三点 $A(1,2,3)$、$B(2,3,4)$、$C(3,4,6)$。
+（1）求三角形 $ABC$ 的面积；
+（2）求 $\overrightarrow{AB}$ 与 $\overrightarrow{AC}$ 夹角的余弦值。`,
+    answer: r`面积 $\dfrac{\sqrt2}{2}$，$\cos\theta=\dfrac{7}{\sqrt{51}}$`,
+    explain: r`套路：面积用向量积模长的一半 $S=\dfrac12|\overrightarrow{AB}\times\overrightarrow{AC}|$；夹角用数量积 $\cos\theta=\dfrac{\boldsymbol{a}\cdot\boldsymbol{b}}{|\boldsymbol{a}||\boldsymbol{b}|}$。`,
+    steps: [
+      { points: 2, text: r`$\overrightarrow{AB}=(1,1,1)$，$\overrightarrow{AC}=(2,2,3)$。` },
+      { points: 3, text: r`向量积 $\overrightarrow{AB}\times\overrightarrow{AC}=(3-2,\ 2-3,\ 2-2)=(1,-1,0)$，模长 $\sqrt2$。` },
+      { points: 2, text: r`面积 $S=\dfrac12\left|\overrightarrow{AB}\times\overrightarrow{AC}\right|=\dfrac{\sqrt2}{2}$。` },
+      { points: 3, text: r`数量积 $\overrightarrow{AB}\cdot\overrightarrow{AC}=2+2+3=7$，$|\overrightarrow{AB}|=\sqrt3$，$|\overrightarrow{AC}|=\sqrt{17}$，$\cos\theta=\dfrac7{\sqrt3\cdot\sqrt{17}}=\dfrac7{\sqrt{51}}$。` },
+    ],
+    kp: "vec-dot-cross", src: "整道大题 · 数量积与向量积",
+  }),
+  b(2, "hbig2-4", {
+    title: "空间解析大题 · 两平面交线",
+    stem: r`求两平面 $\Pi_1$：$x+y+z=1$ 与 $\Pi_2$：$x-y=0$ 的交线方程（对称式）。`,
+    answer: r`$\dfrac{x-\frac12}{1}=\dfrac{y-\frac12}{1}=\dfrac{z}{-2}$`,
+    explain: r`套路：交线方向向量是两平面法向量的向量积 $\boldsymbol{s}=\boldsymbol{n}_1\times\boldsymbol{n}_2$；再联立两方程求线上一点。`,
+    steps: [
+      { points: 3, text: r`$\Pi_1$ 法向量 $\boldsymbol{n}_1=(1,1,1)$，$\Pi_2$ 法向量 $\boldsymbol{n}_2=(1,-1,0)$。` },
+      { points: 3, text: r`交线方向向量 $\boldsymbol{s}=\boldsymbol{n}_1\times\boldsymbol{n}_2=(0+1,\ 1-0,\ -1-1)=(1,1,-2)$。` },
+      { points: 2, text: r`求线上一点：取 $z=0$，联立 $x+y=1$ 与 $x-y=0$ 得 $x=y=\dfrac12$，点 $\left(\dfrac12,\dfrac12,0\right)$ 在交线上。` },
+      { points: 2, text: r`对称式方程 $\dfrac{x-\frac12}{1}=\dfrac{y-\frac12}{1}=\dfrac{z}{-2}$。` },
+    ],
+    kp: "plane-line", src: "整道大题 · 直线方程",
+  }),
+  b(3, "hbig3-3", {
+    title: "多元极值大题 · 无条件极值",
+    stem: r`求函数 $f(x,y)=x^3+y^3-3xy$ 的极值。`,
+    answer: r`$(1,1)$ 处极小值 $-1$；$(0,0)$ 是鞍点，不是极值点`,
+    explain: r`套路：无条件极值先解 $f_x=f_y=0$ 找驻点，再用二阶判别式 $AC-B^2$（$A=f_{xx}$，$B=f_{xy}$，$C=f_{yy}$）逐个判定。`,
+    steps: [
+      { points: 3, text: r`$f_x=3x^2-3y=0$，$f_y=3y^2-3x=0$，得 $y=x^2$，$x=y^2$，联立 $x=x^4$，驻点 $(0,0)$ 与 $(1,1)$。` },
+      { points: 2, text: r`二阶偏导：$A=f_{xx}=6x$，$B=f_{xy}=-3$，$C=f_{yy}=6y$。` },
+      { points: 3, text: r`在 $(0,0)$：$AC-B^2=0-9<0$，是鞍点，不是极值点。` },
+      { points: 2, text: r`在 $(1,1)$：$AC-B^2=36-9=27>0$ 且 $A=6>0$，取极小值 $f(1,1)=1+1-3=-1$。` },
+    ],
+    kp: "multi-extreme", src: "整道大题 · 无条件极值",
+    verify: "1**3+1**3-3*1*1|-1",
+  }),
+  b(3, "hbig3-4", {
+    title: "多元微分大题 · 梯度与方向导数",
+    stem: r`设 $f(x,y)=\ln(x^2+y^2)$。
+（1）求 $f$ 在点 $(1,0)$ 处沿方向 $\boldsymbol{l}=(1,1)$ 的方向导数；
+（2）求 $f$ 在该点增长最快的方向与最大增长率。`,
+    answer: r`方向导数 $\sqrt2$；最快方向 $(1,0)$，最大增长率 $2$`,
+    explain: r`套路：方向导数 $=\nabla f\cdot\boldsymbol{l}^0$（方向先单位化）；梯度方向增长最快，最大增长率 $=|\nabla f|$。`,
+    steps: [
+      { points: 3, text: r`$f_x=\dfrac{2x}{x^2+y^2}$，$f_y=\dfrac{2y}{x^2+y^2}$，在 $(1,0)$ 处梯度 $\nabla f=(2,0)$。` },
+      { points: 3, text: r`方向 $\boldsymbol{l}=(1,1)$ 单位化：$\boldsymbol{l}^0=\left(\dfrac1{\sqrt2},\dfrac1{\sqrt2}\right)$；方向导数 $=\nabla f\cdot\boldsymbol{l}^0=2\cdot\dfrac1{\sqrt2}+0=\sqrt2$。` },
+      { points: 2, text: r`增长最快的方向是梯度方向 $(2,0)$，即 $(1,0)$ 方向（沿 $x$ 轴正向）。` },
+      { points: 2, text: r`最大增长率 $=|\nabla f|=\sqrt{2^2+0}=2$。` },
+    ],
+    kp: "grad-dir", src: "整道大题 · 梯度与方向导数",
+  }),
+  b(4, "hbig4-3", {
+    title: "重积分大题 · 三重积分柱面坐标",
+    stem: r`计算三重积分 $\iiint\limits_\Omega z\,dv$，其中 $\Omega$ 是上半球体 $x^2+y^2+z^2\le1$，$z\ge0$。`,
+    answer: r`$\dfrac{\pi}{4}$`,
+    explain: r`套路：区域绕 $z$ 轴旋转对称，用柱面坐标：先对 $z$ 积（从 $0$ 到 $\sqrt{1-r^2}$），再对 $r$、$\theta$ 积，体积元素带 $r$。`,
+    steps: [
+      { points: 3, text: r`用柱面坐标 $x=r\cos\theta$，$y=r\sin\theta$，$dv=r\,dr\,d\theta\,dz$；$\Omega$：$0\le\theta\le2\pi$，$0\le r\le1$，$0\le z\le\sqrt{1-r^2}$。` },
+      { points: 3, text: r`先积 $z$：$\int_0^{\sqrt{1-r^2}}z\,dz=\dfrac{1-r^2}{2}$，原式化为 $\int_0^{2\pi}d\theta\int_0^1\dfrac{1-r^2}{2}\cdot r\,dr$。` },
+      { points: 2, text: r`内层 $\int_0^1\dfrac{r-r^3}{2}dr=\dfrac12\left(\dfrac12-\dfrac14\right)=\dfrac18$。` },
+      { points: 2, text: r`结果 $2\pi\cdot\dfrac18=\dfrac\pi4$。` },
+    ],
+    kp: "triple", src: "整道大题 · 三重积分",
+    verify: "integrate(integrate(r*(1-r**2)/2,(r,0,1)),(t,0,2*pi))|pi/4",
+  }),
+  b(4, "hbig4-4", {
+    title: "重积分大题 · 二重积分定限",
+    stem: r`计算二重积分 $\iint\limits_D(x^2+y)\,d\sigma$，其中 $D$ 由抛物线 $y=x^2$ 与直线 $y=1$ 围成。`,
+    answer: r`$\dfrac{16}{15}$`,
+    explain: r`套路：先画区域定限——$x$ 从 $-1$ 到 $1$，固定 $x$ 时 $y$ 从 $x^2$ 到 $1$，先内后外逐层积。`,
+    steps: [
+      { points: 3, text: r`交点：$x^2=1$ 得 $x=\pm1$；区域 $D$：$-1\le x\le1$，$x^2\le y\le1$。` },
+      { points: 3, text: r`化累次积分先积 $y$：$\int_{x^2}^{1}(x^2+y)dy=\left[x^2y+\dfrac{y^2}{2}\right]_{x^2}^{1}=x^2+\dfrac12-x^4-\dfrac{x^4}{2}$。` },
+      { points: 2, text: r`再积 $x$：$\int_{-1}^{1}\left(\dfrac12+x^2-\dfrac32x^4\right)dx$，被积函数为偶函数，$=2\int_0^1\left(\dfrac12+x^2-\dfrac32x^4\right)dx$。` },
+      { points: 2, text: r`$=2\left[\dfrac x2+\dfrac{x^3}{3}-\dfrac{3x^5}{10}\right]_0^1$，即 $2\left(\dfrac12+\dfrac13-\dfrac3{10}\right)=\dfrac{16}{15}$。` },
+    ],
+    kp: "double-rect", src: "整道大题 · 二重积分直角坐标",
+    verify: "integrate(integrate(x**2+y,(y,x**2,1)),(x,-1,1))|16/15",
+  }),
+  b(5, "hbig5-3", {
+    title: "曲线积分大题 · 第一类弧长积分",
+    stem: r`计算第一类曲线积分 $\int\limits_C(x^2+y^2)\,ds$，其中 $C$ 是圆周 $x^2+y^2=4$。`,
+    answer: r`$16\pi$`,
+    explain: r`套路：第一类曲线积分在曲线上 $x^2+y^2$ 恒等于 4，被积函数化成常数，积分 $=$ 常数乘弧长；或参数化硬算验证。`,
+    steps: [
+      { points: 3, text: r`在曲线 $C$ 上每一点都满足 $x^2+y^2=4$，被积函数在积分路径上恒为常数 4。` },
+      { points: 3, text: r`原式 $=\int_C4\,ds=4\int_Cds=4\times C$ 的弧长。` },
+      { points: 2, text: r`$C$ 是半径为 2 的圆周，弧长 $=2\pi\cdot2=4\pi$。` },
+      { points: 2, text: r`结果 $4\cdot4\pi=16\pi$。（参数化 $x=2\cos t$，$y=2\sin t$，$ds=2dt$，$\int_0^{2\pi}4\cdot2\,dt=16\pi$，一致。）` },
+    ],
+    kp: "line1", src: "整道大题 · 第一类曲线积分",
+    verify: "integrate(8,(t,0,2*pi))|16*pi",
+  }),
+  b(5, "hbig5-4", {
+    title: "曲线积分大题 · 路径无关求原函数",
+    stem: r`计算曲线积分 $\int_{(0,0)}^{(1,1)}2xy\,dx+(x^2+2y)\,dy$，其中积分路径为从 $(0,0)$ 到 $(1,1)$ 的任意光滑曲线。`,
+    answer: r`$2$`,
+    explain: r`套路：先查 $\dfrac{\partial P}{\partial y}=\dfrac{\partial Q}{\partial x}$ 是否成立，成立则与路径无关，找原函数 $u$ 使 $du=Pdx+Qdy$，代端点相减。`,
+    steps: [
+      { points: 3, text: r`$P=2xy$，$Q=x^2+2y$；$\dfrac{\partial P}{\partial y}=2x=\dfrac{\partial Q}{\partial x}$，且全平面单连通，积分与路径无关。` },
+      { points: 3, text: r`找原函数：由 $u_x=2xy$ 积得 $u=x^2y+\varphi(y)$；再由 $u_y=x^2+\varphi'(y)=x^2+2y$ 得 $\varphi'(y)=2y$，$\varphi(y)=y^2$。` },
+      { points: 2, text: r`故 $u(x,y)=x^2y+y^2$，被积式 $=du$。` },
+      { points: 2, text: r`原式 $=u(1,1)-u(0,0)=(1+1)-0=2$。` },
+    ],
+    kp: "path-indep", src: "整道大题 · 路径无关",
+  }),
+  b(6, "hbig6-3", {
+    title: "级数大题 · 敛散判别综合",
+    stem: r`判断下列级数的敛散性；若收敛，指出是绝对收敛还是条件收敛。
+（1）$\sum\limits_{n=1}^{\infty}\dfrac{n}{3^n}$；
+（2）$\sum\limits_{n=1}^{\infty}\dfrac{(-1)^{n-1}}{\sqrt{n}}$。`,
+    answer: r`（1）绝对收敛；（2）条件收敛`,
+    explain: r`套路：先看绝对值级数——比值法判 $\sum\dfrac{n}{3^n}$；交错级数用莱布尼茨判收敛，再看绝对值是不是 $p$ 级数发散来定条件收敛。`,
+    steps: [
+      { points: 3, text: r`（1）比值法：$\lim\limits_{n\to\infty}\dfrac{(n+1)/3^{n+1}}{n/3^n}=\dfrac13\lim\dfrac{n+1}{n}=\dfrac13<1$，级数（绝对）收敛。` },
+      { points: 3, text: r`（2）交错级数，通项绝对值 $\dfrac1{\sqrt n}$ 单调递减且趋于 0，由莱布尼茨判别法收敛。` },
+      { points: 2, text: r`绝对值级数 $\sum\dfrac1{\sqrt n}$ 是 $p=\dfrac12\le1$ 的 $p$ 级数，发散。` },
+      { points: 2, text: r`故（1）绝对收敛，（2）本身收敛但绝对值发散，是条件收敛。` },
+    ],
+    kp: "series-cond", src: "整道大题 · 级数敛散判别",
+  }),
+  b(6, "hbig6-4", {
+    title: "幂级数大题 · 逐项求导求和",
+    stem: r`（1）求幂级数 $\sum\limits_{n=1}^{\infty}nx^{n-1}$ 的和函数与收敛域；
+（2）由此求数项级数 $\sum\limits_{n=1}^{\infty}\dfrac{n}{2^n}$ 的和。`,
+    answer: r`和函数 $\dfrac1{(1-x)^2}$（$|x|<1$）；$\sum\dfrac{n}{2^n}=2$`,
+    explain: r`套路：$\sum nx^{n-1}$ 是几何级数 $\sum x^n$ 逐项求导的结果；数项级数把 $x=\dfrac12$ 代进和函数，注意指数差一位要乘 $\dfrac12$。`,
+    steps: [
+      { points: 3, text: r`$|x|<1$ 时 $\sum\limits_{n=0}^{\infty}x^n=\dfrac1{1-x}$，在收敛区间内可逐项求导：$\sum\limits_{n=1}^{\infty}nx^{n-1}=\left(\dfrac1{1-x}\right)'=\dfrac1{(1-x)^2}$。` },
+      { points: 2, text: r`收敛半径 $R=1$；$x=\pm1$ 时通项 $nx^{n-1}$ 不趋于 0，发散，收敛域 $(-1,1)$。` },
+      { points: 3, text: r`取 $x=\dfrac12$：$\sum\limits_{n=1}^{\infty}n\left(\dfrac12\right)^{n-1}=\dfrac1{(1-\frac12)^2}=4$。` },
+      { points: 2, text: r`$\sum\dfrac{n}{2^n}=\dfrac12\sum n\left(\dfrac12\right)^{n-1}=\dfrac12\cdot4=2$。` },
+    ],
+    kp: "power-sum", src: "整道大题 · 幂级数逐项求导",
+    verify: "summation(n/2**n,(n,1,oo))|2",
+  }),
+];

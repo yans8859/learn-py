@@ -1,5 +1,5 @@
-import { bank, required } from './bank';
-import { today, daysAgo, redo, isDone } from './store';
+import { required } from './bank';
+import { today, isDone } from './store';
 export const starsFor = (n, max) => (n === max ? 3 : n * 3 >= max * 2 ? 2 : n * 3 >= max ? 1 : 0);
 export function awards(db) {
   const rows = required.filter((q) => isDone(db.history[q.id]));
@@ -14,21 +14,6 @@ export function awards(db) {
     ['极地常客', '累计学习 7 天', days, 7],
     ['极光探索家', '独立完成全部 9 关', count, 9],
   ];
-}
-export function reviewPlan(db) {
-  const h = db.history;
-  const wrong = bank
-    .filter((q) => redo(h[q.id]))
-    .sort((a, b) => h[b.id].misses - h[a.id].misses || h[a.id].date - h[b.id].date);
-  const due = bank
-    .filter((q) => {
-      const x = h[q.id];
-      if (!isDone(x)) return false;
-      const gap = [1, 3, 7, 14, 30][Math.max(0, (x.streak || 1) - 1)];
-      return today(new Date(x.date)) <= daysAgo(gap);
-    })
-    .sort((a, b) => h[a.id].date - h[b.id].date);
-  return { wrong, due, list: [...wrong, ...due].slice(0, 5) };
 }
 export function milestone(db, q) {
   if (q.optional || isDone(db.history[q.id])) return null;

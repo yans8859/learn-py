@@ -14,6 +14,10 @@ import workerSource from './worker.js?raw';
 
 let pack;
 async function fetchAsset(url, binary) {
+  if (url.startsWith('packed:')) {
+    const bytes = await globalThis.unpackStudy(url);
+    return binary ? bytes : new TextDecoder().decode(bytes);
+  }
   const res = await fetch(url);
   if (!res.ok) throw Error('Python 运行环境加载失败（' + res.status + '），请检查网络后重试。');
   return binary ? new Uint8Array(await res.arrayBuffer()) : res.text();
@@ -49,9 +53,13 @@ async function prepare() {
       });
   return pack;
 }
-// 记住已确认的 Python 版本：每次运行/判题后为隔离会销毁重建 Worker，
-// 重建几秒里显示「Python x · 准备中」，不再退回「正在加载」像卡死。
+// 每次运行后都会销毁并重建 Worker 保证判题隔离，重建要几秒。
+// 记住已确认的 Python 版本：重建期间状态显示「Python x.y.z · 准备中」，
+// 不再退回「正在加载」让人以为编辑器卡死；首次加载仍显示「正在加载」。
 let knownVersion;
+export function initialPythonState() {
+  return knownVersion ? 'Python ' + knownVersion + ' · 准备中' : '正在加载';
+}
 export function session(onState = () => {}) {
   let worker,
     closing = false,
@@ -67,7 +75,7 @@ export function session(onState = () => {}) {
     pending = undefined;
   }
   const ready = new Promise((resolve, reject) => {
-    onState(knownVersion ? 'Python ' + knownVersion + ' · 准备中' : '正在加载');
+    onState(initialPythonState());
     pending = { reject };
     timer = setTimeout(() => stop('加载超时，请关闭其他占用内存的页面后重试。'), 38000);
     prepare()

@@ -1,3 +1,7 @@
+import { logAnswer, touch } from '../v8/learning';
+import { FocusToggle, HintSteps, Reflection } from '../v8/Toolkit';
+import { PATTERNS } from './bank';
+import { Vars, Contrast, Drills, ErrorHelp } from '../v8/PythonTools';
 import { useState, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
 import {
   StepForward,
@@ -33,7 +37,7 @@ import { examples } from './lab';
 import { Editor, Snippet } from './editor';
 import { celebrate } from './Aurora';
 import { milestone } from './goals';
-import { session, compare } from './engine';
+import { session, compare, initialPythonState } from './engine';
 const abc = (i) => String.fromCharCode(65 + i);
 const answerOf = (q) => q.fillAnswer || q.options[q.answer];
 const advice = {
@@ -51,12 +55,18 @@ const advice = {
   RecursionError: '检查递归终止条件，以及参数有没有逐步逼近出口。',
   ModuleNotFoundError: '离线环境只包含随包附带的标准库。也请检查模块名。',
 };
-function Solution({ q }) {
+function Solution({ q, submitted }) {
+  const { db } = useApp();
+  const mine = submitted ?? (db.drafts[q.id + (db.seeds[q.id] ? ':v' : '')] || q.starter || '');
   const [tab, set] = useState('原理版');
   return (
     <div className="solution">
-      <Tabs items={['原理版', '考试版']} value={tab} change={set} />
-      <Snippet code={tab === '原理版' ? q.principleSolution : q.solution} numbered />
+      <Tabs items={['原理版', '考试版', '对比代码']} value={tab} change={set} />
+      {tab === '对比代码' ? (
+        <Contrast mine={mine} reference={q.principleSolution || q.solution} />
+      ) : (
+        <Snippet code={tab === '原理版' ? q.principleSolution : q.solution} numbered />
+      )}
       <h3>怎么想</h3>
       <ol>
         {q.steps.map((s, i) => (
@@ -90,8 +100,8 @@ function Notes({ q, close }) {
 }
 export function Practice({ id, exam = false, lab = false }) {
   const { db, patch, back, open, scope, pattern, go, toast, update } = useApp();
+  const [training, showTraining] = useState(() => location.hash === '#training');
   const [notes, setNotes] = useState(false),
-    [hint, setHint] = useState(false),
     [solution, setSolution] = useState(false);
   const rnd = exam || lab ? 0 : db.seeds[id] || 0;
   const q = useMemo(() => (lab ? null : version(byId[id], rnd)), [id, rnd, lab]);
@@ -106,28 +116,30 @@ export function Practice({ id, exam = false, lab = false }) {
       for (let k = 0; k < 40 && q.variant(v).sampleInput === q.sampleInput; k++) v = (v % 99998) + 1;
     const drafts = { ...db.drafts };
     delete drafts[key];
-    delete drafts[id];
     delete drafts[id + ':v'];
     patch({ seeds: { ...db.seeds, [id]: v }, drafts });
     window.scrollTo(0, 0);
   }
-  // 错题本待独立完成修复：看过解法做对的题再进来时，旧的「看过解法」
-  // 标记和旧代码不能留着，否则提交多少次都算参考解法、永远移不出错题本。
-  // 进题自动换一组数据、清空编辑器，独立做对才移出。
-  const entered = useRef(null);
-  useLayoutEffect(() => {
-    if (exam || lab || entered.current === id) return;
-    entered.current = id;
-    if (db.history[id]?.help) {
+  // 看过解法才做对的题（待独立完成）：重新进入时自动换一组数据、清空
+  // 编辑器开始独立挑战。否则 seen 标记和旧代码一直留着，从错题本进来
+  // 再提交多少次都还算「参考解法」，永远移不出错题本。
+  const restarted = useRef(false);
+  useEffect(() => {
+    if (exam || lab || restarted.current) return;
+    touch('python', id);
+    if (db.history[id] && assisted && (!db.history[id].ok || db.history[id].help)) {
+      restarted.current = true;
       again();
-      toast('已换一组数据，独立做对就能移出错题本');
+      toast('已开始独立练习，答对就能移出错题本');
     }
+    // 只在进入本题时判断一次；本轮内提交不触发
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, []);
   const save = (ok, text, choice = null) => {
     if (exam) {
+      if (!db.exam || Date.now() >= db.exam.until) return;
       update((d) =>
-        !d.exam
+        !d.exam || Date.now() >= d.exam.until
           ? d
           : { ...d, exam: { ...d.exam, answers: { ...d.exam.answers, [id]: { ok, text, choice } } } },
       );
@@ -140,6 +152,7 @@ export function Practice({ id, exam = false, lab = false }) {
           celebrate(m.big);
         }
       }
+      void logAnswer('python', q.id, text, ok, assisted);
       update((d) => record(d, q, ok, assisted));
     }
   };
@@ -152,10 +165,18 @@ export function Practice({ id, exam = false, lab = false }) {
             <p>运行 Python，逐行查看变量和输出。</p>
           </div>
         </div>
-        <Workspace lab />
+        <Drills open={training} toggle={showTraining} />
+        {training ? (
+          <button className="secondary" onClick={() => showTraining(false)}>
+            切换到自由编程
+          </button>
+        ) : (
+          <Workspace lab />
+        )}
       </div>
     );
   const program = q.kind === 'program';
+  const againLabel = q.variant ? '换一组练习' : '再练一次';
   const helpers = !exam && (
     <div className="helpers">
       <div className="row">
@@ -165,10 +186,6 @@ export function Practice({ id, exam = false, lab = false }) {
         </button>
         {program && (
           <>
-            <button className="soft" onClick={() => setHint(!hint)}>
-              <Lightbulb />
-              {hint ? '收起提示' : '提示'}
-            </button>
             <button
               className="soft"
               onClick={() => {
@@ -182,14 +199,23 @@ export function Practice({ id, exam = false, lab = false }) {
           </>
         )}
       </div>
-      {hint && <div className="hint">{q.hint}</div>}
+      {!solution && (
+        <HintSteps
+          q={q}
+          article={PATTERNS.find((p) => p.id === q.patternId)}
+          onReveal={() => {
+            setSolution(true);
+            patch({ drafts: { ...db.drafts, [key]: '1' } });
+          }}
+        />
+      )}
       {assisted && (
         <small className="asst">
-          本轮看过解法，做对算待独立完成。
-          <button className="plain" onClick={again}>
-            {q.variant ? '换一组练习' : '再练一次'}
+          本轮看过解法。点击
+          <button className="soft" onClick={again}>
+            {againLabel}
           </button>
-          可独立挑战，独立做对就能移出错题本。
+          可独立挑战。
         </small>
       )}
       {solution && <Solution q={q} />}
@@ -201,7 +227,7 @@ export function Practice({ id, exam = false, lab = false }) {
     <div className="foot flex">
       <button className="secondary" onClick={again}>
         <RefreshCw />
-        {q.variant ? '换一组练习' : '再练一次'}
+        {againLabel}
       </button>
       <button className="primary" onClick={next}>
         {i + 1 < list.length ? '下一题' : '完成本组'}
@@ -226,6 +252,7 @@ export function Practice({ id, exam = false, lab = false }) {
     <div className={program ? 'coding' : 'narrow quiz'}>
       {!exam && (
         <Top>
+          <FocusToggle />
           <span className="position">
             <b>{i + 1}</b> / {list.length}
             <span className="bar">
@@ -267,7 +294,7 @@ export function Practice({ id, exam = false, lab = false }) {
             {helpers}
           </section>
           <div className="desk">
-            <Workspace key={id + ':' + rnd} {...{ q, save, exam, assisted, rnd, again }} />
+            <Workspace {...{ q, save, exam, assisted, rnd, again, againLabel }} />
             {foot}
           </div>
         </div>
@@ -275,7 +302,14 @@ export function Practice({ id, exam = false, lab = false }) {
         <>
           <section className="panel statement">
             {header}
-            <Choice key={id + ':' + rnd} {...{ q, save, exam, rnd, next, again, last: i + 1 >= list.length }} />
+            <Choice
+              {...{ q, save, exam, rnd, next, again, last: i + 1 >= list.length, assisted }}
+              reveal={() => {
+                setSolution(true);
+                patch({ drafts: { ...db.drafts, [key]: '1' } });
+              }}
+              solution={solution}
+            />
           </section>
           {exam && foot}
         </>
@@ -284,8 +318,8 @@ export function Practice({ id, exam = false, lab = false }) {
     </div>
   );
 }
-function Choice({ q, save, exam, rnd, next, again, last }) {
-  const { db, update, pattern, still } = useApp(),
+function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solution }) {
+  const { db, update, pattern, still, open } = useApp(),
     prev = exam ? db.exam.answers[q.id] : null,
     fill = !!q.fillAnswer;
   const [selected, select] = useState(fill ? prev?.text || '' : (prev?.choice ?? null));
@@ -399,6 +433,15 @@ function Choice({ q, save, exam, rnd, next, again, last }) {
           ))}
         </div>
       )}
+      {!exam && !done && !solution && (
+        <HintSteps q={q} article={PATTERNS.find((p) => p.id === q.patternId)} onReveal={reveal} />
+      )}
+      {!exam && solution && !done && (
+        <div className="hint">
+          参考答案　{q.fillAnswer || q.options[q.answer]}
+          <p>{q.explanation}</p>看过完整解法后，答对记为待独立完成。
+        </div>
+      )}
       {done && (
         <div ref={response} role="status" className={'feedback ' + (ok ? 'pass' : 'fail')}>
           <strong>
@@ -423,6 +466,16 @@ function Choice({ q, save, exam, rnd, next, again, last }) {
           )}
           <p>{q.explanation}</p>
         </div>
+      )}
+      {done && !exam && (
+        <Reflection
+          subject="python"
+          q={q}
+          correct={ok}
+          help={assisted}
+          bank={bank}
+          onPractice={(l) => open(l[0].id, l)}
+        />
       )}
       <div className={'choiceBar' + (exam ? ' examChoice' : '')}>
         {!exam && (
@@ -459,8 +512,8 @@ function Choice({ q, save, exam, rnd, next, again, last }) {
     </>
   );
 }
-function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again }) {
-  const { db, patch, update } = useApp();
+function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again, againLabel }) {
+  const { db, patch, update, open } = useApp();
   const id = lab ? 'lab' : q.id + (exam ? ':exam' : rnd ? ':v' : '');
   const initial = lab
     ? '# 在下方输入区填入数据，然后运行\nname = input()\nprint(f"你好，{name}！")'
@@ -470,7 +523,7 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again })
   const [input, setInput] = useState(lab ? (db.drafts['lab:input'] ?? 'Python') : q.sampleInput);
   const [custom, setCustom] = useState(lab),
     [blind, setBlind] = useState(exam);
-  const [state, setState] = useState('正在加载'),
+  const [state, setState] = useState(initialPythonState),
     [busy, setBusy] = useState(false),
     [result, show] = useState(null);
   const [full, focus] = useState(false),
@@ -520,10 +573,34 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again })
     target = useRef(),
     rev = useRef(0),
     active = useRef(true);
+  // 独立的新 Worker 只预热，绝不复用已执行过用户程序的环境。
+  const standby = useRef(null);
   function prepare() {
-    sessionRef.current = session((s) => {
-      if (active.current) setState(s);
-    });
+    const slot = standby.current || { status: initialPythonState() };
+    standby.current = null;
+    sessionRef.current =
+      slot.vm ||
+      session((s) => {
+        if (active.current) setState(s);
+      });
+    if (slot.vm) setState(slot.status);
+    const current = sessionRef.current;
+    if ((navigator.deviceMemory || 4) >= 6 && navigator.hardwareConcurrency >= 4) {
+      current.ready
+        .then(() => {
+          if (!active.current || sessionRef.current !== current || standby.current) return;
+          const spare = { status: initialPythonState() };
+          spare.vm = session((s) => {
+            spare.status = s;
+            if (active.current && sessionRef.current === spare.vm) setState(s);
+          });
+          standby.current = spare;
+          spare.vm.ready.catch(() => {
+            if (standby.current === spare) standby.current = null;
+          });
+        })
+        .catch(() => {});
+    }
   }
   useEffect(() => {
     active.current = true;
@@ -532,6 +609,8 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again })
       active.current = false;
       rev.current++;
       sessionRef.current?.stop();
+      standby.current?.vm.stop();
+      standby.current = null;
     };
   }, []);
   function edit(code) {
@@ -753,7 +832,7 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again })
       <div className="resultBox" ref={target} aria-live="polite">
         {busy && (
           <p className="busy">
-            {state.includes('加载')
+            {state.includes('加载') || state.includes('准备中')
               ? '正在准备 Python 环境…'
               : traceMode
                 ? '正在记录变量…'
@@ -765,7 +844,24 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again })
             {result.trace && result.results?.[0]?.frames?.length > 0 && (
               <Replay data={result.results[0]} source={result.source} jump={jump} />
             )}
-            <Results jump={jump} result={result} blind={blind} assisted={assisted} again={again} />
+            {!exam && q && result.submit && (
+              <Reflection
+                subject="python"
+                q={q}
+                correct={result.ok}
+                help={assisted}
+                bank={bank}
+                onPractice={(l) => open(l[0].id, l)}
+              />
+            )}
+            <Results
+              jump={jump}
+              result={result}
+              blind={blind}
+              assisted={assisted}
+              again={again}
+              againLabel={againLabel}
+            />
           </>
         ) : previous ? (
           <p className="hint">本题已提交。修改代码后需要重新提交。</p>
@@ -836,25 +932,18 @@ function Replay({ data, source, jump }) {
       <button className="traceLine" onClick={() => jump(frame.line)}>
         <span>
           {frame.scope === '<module>' ? '主程序' : frame.scope} ·{' '}
-          {frame.event === 'line' ? '即将执行' : frame.event === 'return' ? '结束或返回' : '发生异常'} ·
-          第 {frame.line} 行 <ArrowUpRight size={14} />
+          {frame.event === 'line' ? '即将执行' : frame.event === 'return' ? '结束或返回' : '发生异常'} · 第{' '}
+          {frame.line} 行 <ArrowUpRight size={14} />
         </span>
         <pre>{code[frame.line - 1]}</pre>
       </button>
-      <div className="varlist">
-        {Object.entries(frame.values).map(([name, value]) => (
-          <span className={previous?.values?.[name] !== value ? 'updated' : ''} key={name}>
-            <b>{name}</b> = {value}
-          </span>
-        ))}
-        {!Object.keys(frame.values).length && <small>当前作用域暂无可显示的变量</small>}
-      </div>
+      <Vars frame={frame} previous={previous} />
       {frame.output && <pre className="traceOut">{frame.output}</pre>}
       <small>显示该步开始前的变量，变化项已高亮。{truncated ? '仅回放前 180 步。' : ''}</small>
     </section>
   );
 }
-function Results({ result: r, blind, assisted, jump, again }) {
+function Results({ result: r, blind, assisted, jump, again, againLabel }) {
   const [at, set] = useState(null);
   if (r.error)
     return (
@@ -900,6 +989,12 @@ function Results({ result: r, blind, assisted, jump, again }) {
         {title}
         {r.submit ? ' · ' + count + ' / ' + r.results.length : ''}
       </strong>
+      {!hidden && !r.trace && (
+        <small className="v-runtime">
+          本机执行合计 {r.results.reduce((total, x) => total + (x.elapsedMs || 0), 0).toFixed(2)} ms ·
+          含编译与测试，不计 Python 启动
+        </small>
+      )}
       {r.submit && (
         <div className="testbar">
           {r.results.map((x, i) => (
@@ -916,6 +1011,20 @@ function Results({ result: r, blind, assisted, jump, again }) {
           ))}
         </div>
       )}
+      {!hidden && r.submit && (
+        <details className="v-test-results">
+          <summary>查看全部测试 · {r.results.length} 组</summary>
+          {r.results.map((item, i) => (
+            <button className="v-statrow" key={i} onClick={() => set(i)} aria-pressed={index === i}>
+              <span>
+                第 {i + 1} 组<small>{item.input ? '输入 ' + item.input.slice(0, 100) : '无输入'}</small>
+              </span>
+              <b className={item.ok ? 'ok' : 'bad'}>{item.ok ? '通过' : item.kind || '输出不同'}</b>
+              <small>{item.elapsedMs} ms</small>
+            </button>
+          ))}
+        </details>
+      )}
       {hidden ? (
         <small>盲判仅显示各组是否通过。</small>
       ) : fail.kind ? (
@@ -930,6 +1039,10 @@ function Results({ result: r, blind, assisted, jump, again }) {
                   : fail.kind}
             </b>
           </p>
+          <p>
+            第 {index + 1} 组 {fail.input != null ? ' · 输入 ' + (fail.input || '（空）') : ''}
+          </p>
+          <ErrorHelp error={fail} />
           <pre>{fail.message}</pre>
           {advice[fail.kind] && <p>{advice[fail.kind]}</p>}
           {fail.line > 0 && (
@@ -966,14 +1079,13 @@ function Results({ result: r, blind, assisted, jump, again }) {
         )
       )}
       {r.submit && r.ok && assisted && (
-        <p>
-          本轮看过解法，算待独立完成。换一组数据独立做对一次，就能移出错题本。
-          {again && (
-            <button className="plain" onClick={again}>
-              换一组练习
-            </button>
-          )}
-        </p>
+        <>
+          <p>重新独立做对一次，就能标记为已掌握。</p>
+          <button className="secondary" onClick={again}>
+            <RefreshCw />
+            {againLabel}
+          </button>
+        </>
       )}
     </div>
   );
@@ -1155,7 +1267,7 @@ export function Report() {
               <small>你的答案</small>
               <pre>{x.answered ? x.text : '未提交'}</pre>
               {p.kind === 'program' ? (
-                <Solution q={p} />
+                <Solution q={p} submitted={x.text} />
               ) : (
                 <>
                   <h3>答案为 {answerOf(p)}</h3>

@@ -562,14 +562,19 @@ nav.mobile {
   justify-content: space-between;
   margin: 10px 0 13px;
 }
-.ring {
+/* 类名避开 Tailwind 的 ring 工具类（高数合并时引入，会给圆环套白方框） */
+.pct-ring {
   position: relative;
   width: 78px;
   aspect-ratio: 1;
   display: grid;
   place-items: center;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
 }
-.ring svg {
+.pct-ring svg {
   position: absolute;
   width: 100%;
   transform: rotate(-90deg);
@@ -577,11 +582,11 @@ nav.mobile {
   stroke-width: 9;
   stroke-linecap: round;
 }
-.ring b {
+.pct-ring b {
   font: 700 20px/1 system-ui;
   color: var(--blue);
 }
-.ring small {
+.pct-ring small {
   font-weight: 700;
   color: inherit;
 }
@@ -1381,6 +1386,13 @@ summary::-webkit-details-marker {
   display: block;
   margin: 12px 0 0;
 }
+.asst button {
+  margin: 0 5px;
+  vertical-align: middle;
+}
+.feedback .secondary {
+  margin-top: 11px;
+}
 .hint {
   margin: 16px 0;
   color: var(--ink);
@@ -1959,7 +1971,7 @@ dialog small {
   .stats {
     justify-content: center;
   }
-  .ring {
+  .pct-ring {
     width: 65px;
   }
   .data b {
@@ -2246,13 +2258,13 @@ dialog small {
   .days {
     display: none;
   }
-  .ring {
+  .pct-ring {
     width: 52px;
   }
-  .ring b {
+  .pct-ring b {
     font-size: 15px;
   }
-  .ring small {
+  .pct-ring small {
     font-size: 10px;
   }
   .goal {
@@ -2619,7 +2631,7 @@ dialog small {
     gap: 9px;
     padding: 13px;
   }
-  .ring {
+  .pct-ring {
     width: 46px;
   }
   .hero-copy {
@@ -3007,18 +3019,18 @@ nav button[aria-current] svg,
 .stats .data b small,
 .stats .goal b,
 .meter,
-.ring b,
+.pct-ring b,
 .days span,
 .opt strong {
   font-family: penguin, system-ui, sans-serif;
 }
-.stats .ring {
+.stats .pct-ring {
   width: 70px;
 }
-:root[data-theme='night'] .stats .ring circle:last-child {
+:root[data-theme='night'] .stats .pct-ring circle:last-child {
   stroke: var(--aurora);
 }
-:root[data-theme='night'] .ring b {
+:root[data-theme='night'] .pct-ring b {
   color: var(--aurora);
 }
 .stats .bar i,
@@ -3324,7 +3336,7 @@ nav button[aria-current] svg,
   .stats {
     padding: 14px;
   }
-  .stats .ring {
+  .stats .pct-ring {
     width: 60px;
   }
   .stats .data b {
@@ -3476,7 +3488,7 @@ nav button[aria-current] svg,
     padding: 6px 8px;
     gap: 3px;
   }
-  .stats .ring {
+  .stats .pct-ring {
     width: 49px;
   }
   .stats .data {
@@ -3565,7 +3577,7 @@ nav button[aria-current] svg,
     padding-left: 8px;
     min-width: 27%;
   }
-  .stats .ring {
+  .stats .pct-ring {
     width: 44px;
   }
   .stats .data b,
@@ -3597,14 +3609,14 @@ nav button[aria-current] svg,
   nav.mobile .navlight {
     inset: 1px 3px;
   }
-  .stats .ring {
+  .stats .pct-ring {
     width: 38px;
   }
   .stats .goal b,
   .stats .data b {
     font-size: 15px;
   }
-  .stats .ring b {
+  .stats .pct-ring b {
     font-size: 12px;
   }
   .stats .totals {

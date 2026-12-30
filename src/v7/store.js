@@ -1,11 +1,9 @@
 import { bank, byId, shuffle, typeOf } from './bank';
 export const KEY = 'penguin.python.v7';
 export const today = (d = new Date()) =>
-  [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, '0'),
-    String(d.getDate()).padStart(2, '0'),
-  ].join('-');
+  [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join(
+    '-',
+  );
 export function daysAgo(n) {
   const d = new Date();
   d.setDate(d.getDate() - n);
@@ -43,6 +41,7 @@ export function record(db, p, ok, help = false, date = Date.now()) {
     n: old.n + 1,
     wins: old.wins + Number(ok),
     misses: old.misses + Number(!ok),
+    lastWrong: ok ? old.lastWrong : date,
     streak:
       ok && !help
         ? Math.min(5, (old.streak || 0) + Number(!old.streak || day !== today(new Date(old.date))))
@@ -154,6 +153,11 @@ export function restore(text) {
         n: h.n,
         wins: h.wins,
         misses: h.misses,
+        lastWrong: Number.isFinite(h.lastWrong)
+          ? h.lastWrong
+          : h.ok
+            ? undefined
+            : new Date(h.date).getTime(),
         ok: h.ok,
         date: new Date(h.date).getTime(),
         help: !!h.help,
