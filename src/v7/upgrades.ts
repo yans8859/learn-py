@@ -213,10 +213,10 @@ const edge: Record<string, [string, string][]> = {
   'recursion-fact': [['12', '479001600']],
   'matrix-transpose': [['-1 0 -1\n1 0 1', '-1 1\n0 0\n-1 1']],
   'exam-combo': [['3 3 3', '3.0\n[]\n0']],
-  'p9-my-sum': [['30\n8', '48']],
-  'p9-dot-product': [['-2;-1\n-3;-4', '10']],
-  'p9-make-form': [['city\nbox\nknife\nend', 'cities\nboxes\nknives\n输入结束']],
-  'p9-digit-chinese': [['10001', 'one zero zero zero one']],
+  'p9-my-sum': [['6', '9']],
+  'p9-dot-product': [['-2,-1\n-3,-4', '10']],
+  'p9-make-form': [['fly\ndo\nmiss\nfix\nquit', 'flies\ndoes\nmisses\nfixes\n程序退出']],
+  'p9-digit-chinese': [['10001', '一零零零一']],
   'p9-judge-scores': [['4\n0\n10\n10\n0', '5.00']],
   'p9-judge-scores-space': [['4 4 4', '4.00']],
 };
@@ -259,7 +259,7 @@ export function upgrade(p: ProgramProblem) {
     );
   if (id === 'p9-digit-chinese') p.prompt = p.prompt.replace('正整数', '非负整数');
   if (id.startsWith('p9-judge-scores')) {
-    p.prompt += '裁判至少 3 人，按 Python 的 :.2f 格式输出。';
+    p.prompt += '评委至少 3 人，按 Python 的 :.2f 格式输出。';
     p.principleSolution = p
       .principleSolution!.replace(
         'total = sum(scores) - max(scores) - min(scores)',

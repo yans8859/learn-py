@@ -35,7 +35,7 @@ export interface SharedSettings {
   font: number;
 }
 
-const DEFAULTS: SharedSettings = { theme: 'night', motion: 'auto', goal: 5, font: 15 };
+const DEFAULTS: SharedSettings = { theme: 'clear', motion: 'auto', goal: 5, font: 15 };
 
 function readPyRecord(): Record<string, unknown> | null {
   try {

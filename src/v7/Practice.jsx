@@ -1,5 +1,7 @@
 import { logAnswer, touch } from '../v8/learning';
-import { FocusToggle, HintSteps, Reflection } from '../v8/Toolkit';
+import { QuestionNav } from '../atlas/QuestionNav';
+import { ExamHeader, ExamPlan } from '../atlas/ExamPage';
+import { HintSteps, Reflection } from '../v8/Toolkit';
 import { PATTERNS } from './bank';
 import { Vars, Contrast, Drills, ErrorHelp } from '../v8/PythonTools';
 import { useState, useRef, useEffect, useMemo, useLayoutEffect } from 'react';
@@ -90,6 +92,7 @@ function Notes({ q, close }) {
       <textarea
         rows={8}
         maxLength={3000}
+        aria-label="题目笔记内容"
         placeholder="记下思路或容易出错的地方…"
         value={db.notes[q.id] || ''}
         onChange={(e) => patch({ notes: { ...db.notes, [q.id]: e.target.value } })}
@@ -249,16 +252,24 @@ export function Practice({ id, exam = false, lab = false }) {
     </>
   );
   return (
-    <div className={program ? 'coding' : 'narrow quiz'}>
+    <div className={program ? 'coding' : exam ? 'narrow quiz' : 'narrow quiz study-board'}>
       {!exam && (
-        <Top>
-          <FocusToggle />
-          <span className="position">
-            <b>{i + 1}</b> / {list.length}
-            <span className="bar">
-              <i style={{ width: ((i + 1) / list.length) * 100 + '%' }} />
-            </span>
-          </span>
+        <QuestionNav
+          course="Python"
+          side={!program}
+          back={back}
+          keys={program ? null : q.fillAnswer ? 'fill' : 'choice'}
+          at={i}
+          jump={(at) => open(list[at], list, true)}
+          rows={list.map((key) => {
+            const h = db.history[key];
+            return {
+              id: key,
+              title: byId[key].title,
+              status: !h ? 'new' : !h.ok ? 'wrong' : h.help ? 'pending' : 'done',
+            };
+          })}
+        >
           <button
             className={'icon ' + (db.notes[id] ? 'marked' : '')}
             aria-label="题目笔记"
@@ -268,7 +279,7 @@ export function Practice({ id, exam = false, lab = false }) {
             <NotebookPen />
           </button>
           <StarButton id={id} />
-        </Top>
+        </QuestionNav>
       )}
       {program ? (
         <div className="workgrid">
@@ -319,10 +330,15 @@ export function Practice({ id, exam = false, lab = false }) {
   );
 }
 function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solution }) {
-  const { db, update, pattern, still, open } = useApp(),
+  const { db, update, pattern, still, open, picks } = useApp(),
     prev = exam ? db.exam.answers[q.id] : null,
     fill = !!q.fillAnswer;
-  const [selected, select] = useState(fill ? prev?.text || '' : (prev?.choice ?? null));
+  // 只在本次题单内保留尚未提交的选择与填空，考试使用原来的交卷记录。
+  const draftKey = q.id + ':' + rnd;
+  const [selected, select] = useState(() => {
+    if (!exam && picks.has(draftKey)) return picks.get(draftKey);
+    return fill ? prev?.text || '' : (prev?.choice ?? null);
+  });
   const [done, set] = useState(false);
   const response = useRef();
   useEffect(() => {
@@ -334,6 +350,7 @@ function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solut
   }, [done, still]);
   function pick(v) {
     select(v);
+    if (!exam) picks.set(draftKey, v);
     if (exam && prev && v !== selected)
       update((d) => {
         if (!d.exam) return d;
@@ -352,7 +369,10 @@ function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solut
   const submit = () => {
     if (empty || done || !changed) return;
     save(ok, fill ? selected : q.options[selected], fill ? null : selected);
-    if (!exam) set(true);
+    if (!exam) {
+      picks.delete(draftKey);
+      set(true);
+    }
   };
   useEffect(() => {
     const press = (e) => {
@@ -363,19 +383,23 @@ function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solut
         e.repeat ||
         e.isComposing ||
         document.querySelector('dialog[open]') ||
-        e.target.closest('textarea,input,[contenteditable]')
+        e.target.closest('textarea,input,select,[contenteditable]')
       )
         return;
       if (!fill && !done) {
-        const idx = 'ABCD'.indexOf(e.key.toUpperCase());
+        const idx = /^[abcd]$/i.test(e.key) ? 'ABCD'.indexOf(e.key.toUpperCase()) : -1;
         const pos = idx >= 0 ? idx : /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
         if (pos >= 0 && pos < order.length) {
           e.preventDefault();
+          if (e.target !== document.body && !e.target.closest('.opt')) e.target.blur();
           pick(order[pos]);
           return;
         }
       }
-      if (e.key === 'Enter' && !e.target.closest('button,summary')) {
+      if (
+        e.key === 'Enter' &&
+        (!e.target.closest('button,summary') || e.target.closest('.opt.selected'))
+      ) {
         e.preventDefault();
         if (done) next();
         else submit();
@@ -390,6 +414,7 @@ function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solut
       {fill ? (
         <input
           className="answer"
+          aria-label="填写答案"
           placeholder={q.id.startsWith('m9-') ? '输入方法名，注意大小写' : '填写空缺的内容'}
           value={selected}
           disabled={done}
@@ -402,7 +427,7 @@ function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solut
           }}
         />
       ) : (
-        <div className="options">
+        <div className="options" role="group" aria-label="选择答案">
           {order.map((index, i) => (
             <button
               className={
@@ -932,8 +957,8 @@ function Replay({ data, source, jump }) {
       <button className="traceLine" onClick={() => jump(frame.line)}>
         <span>
           {frame.scope === '<module>' ? '主程序' : frame.scope} ·{' '}
-          {frame.event === 'line' ? '即将执行' : frame.event === 'return' ? '结束或返回' : '发生异常'} · 第{' '}
-          {frame.line} 行 <ArrowUpRight size={14} />
+          {frame.event === 'line' ? '即将执行' : frame.event === 'return' ? '结束或返回' : '发生异常'} ·
+          第 {frame.line} 行 <ArrowUpRight size={14} />
         </span>
         <pre>{code[frame.line - 1]}</pre>
       </button>
@@ -1099,44 +1124,50 @@ export function ExamStart() {
     go('test');
   }
   return (
-    <div className="narrow">
+    <div className="narrow exam-entry">
       <Top />
-      <section className="panel statement">
-        <div className="qmeta">
-          <span>综合自测</span>
-        </div>
-        <h1>模拟考试</h1>
-        <p>
-          每次抽取 10 道题，含 5 道选择、2 道找错、1 道填空和 2 道编程。每题 10
-          分，编程题通过全部测试得分。
-        </p>
-        <div className="hint">
-          考试中关闭讲解和提示。每道题都要点击提交，允许重答。离开页面计时仍会继续，时间到自动交卷，未提交的题计入错题本。
-        </div>
-        {db.exam ? (
-          <button className="primary" onClick={() => go('test')}>
-            返回考试 <ArrowRight />
-          </button>
-        ) : (
-          <>
-            <h3>考试时长</h3>
-            <Tabs
-              items={['10 分钟', '20 分钟', '30 分钟', '45 分钟']}
-              value={duration + ' 分钟'}
-              change={(s) => set(parseInt(s))}
-            />
-            <button className="primary submit" onClick={start}>
-              <Timer />
-              开始考试
+      <ExamHeader label="Python" />
+      <div className="exam-plans python-plan">
+        <ExamPlan
+          title="综合卷 · 10 题"
+          minutes={db.exam?.duration || duration}
+          parts={[
+            ['选择', 5, 10],
+            ['找错', 2, 10],
+            ['填空', 1, 10],
+            ['编程', 2, 10],
+          ]}
+        >
+          <p>编程题需通过全部测试。考试期间关闭提示和讲解。</p>
+        </ExamPlan>
+        <section className="panel exam-settings">
+          <h2>考试时长</h2>
+          {db.exam ? (
+            <button className="primary" onClick={() => go('test')}>
+              返回考试 <ArrowRight />
             </button>
-          </>
-        )}
-        {db.report && (
-          <button className="plain" onClick={() => go('result')}>
-            上次成绩 {10 * db.report.results.filter((x) => x.ok).length} 分 · 查看报告 <ChevronRight />
-          </button>
-        )}
-      </section>
+          ) : (
+            <>
+              <Tabs
+                name="考试时长"
+                items={['10 分钟', '20 分钟', '30 分钟', '45 分钟']}
+                value={duration + ' 分钟'}
+                change={(s) => set(parseInt(s))}
+              />
+              <p>每道题都要单独提交，交卷前可以修改。时间到后自动交卷，未提交的题会收进错题本。</p>
+              <button className="primary" onClick={start}>
+                <Timer />
+                开始考试
+              </button>
+            </>
+          )}
+        </section>
+      </div>
+      {db.report && (
+        <button className="panel last-report" onClick={() => go('result')}>
+          上次成绩 {10 * db.report.results.filter((x) => x.ok).length} 分 · 查看报告 <ChevronRight />
+        </button>
+      )}
     </div>
   );
 }
@@ -1199,7 +1230,10 @@ export function Exam() {
     const t = setInterval(() => tick(Date.now()), 500);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => window.scrollTo(0, 0), [e.at]);
+  // Some browsers return a promise here. React effects can only return cleanup functions.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [e.at]);
   const left = Math.max(0, Math.ceil((e.until - now) / 1000));
   return (
     <>

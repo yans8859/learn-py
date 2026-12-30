@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect } from 'react';
 import {
   Bookmark,
   Focus,
@@ -67,11 +67,10 @@ export function Tracker({ subject }) {
     </div>
   ) : null;
 }
-export function FocusToggle() {
-  const [focus, set] = useState(false);
-  useEffect(() => {
+export function FocusToggle({ focus, set }) {
+  useLayoutEffect(() => {
     const escape = (e) => {
-      if (e.key === 'Escape') set(false);
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) set(false);
     };
     document.documentElement.classList.toggle('v-focused', focus);
     window.addEventListener('keydown', escape);
@@ -152,7 +151,8 @@ export function BookmarkToggle({ subject, id }) {
   );
 }
 export function Bookmarks({ subject, articles, open }) {
-  const list = articles.filter((a) => read(pinKey(subject), []).includes(a.id));
+  const saved = new Set(read(pinKey(subject), []));
+  const list = articles.filter((a) => saved.has(a.id));
   return list.length ? (
     <section className="panel topic v-pins">
       <h3>
@@ -334,7 +334,11 @@ export function ReviewSummary({ subject, bank, hist, practice }) {
   const matching = groups.find((g) => g[0] === reason)?.[1] || list;
   return (
     <details className="panel v-weak">
-      <summary>错因分析 · 累计错过 {list.length} 道</summary>
+      <summary>
+        <History size={17} />
+        错因分析 <span>曾答错 {list.length} 题</span>
+        <ChevronRight size={16} />
+      </summary>
       <div className="v-chips">
         {groups.map(([r, qs]) => (
           <button aria-pressed={r === reason} key={r} onClick={() => select(reason === r ? '' : r)}>

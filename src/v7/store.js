@@ -11,7 +11,7 @@ export function daysAgo(n) {
 }
 export const fresh = () => ({
   version: 7,
-  theme: 'night',
+  theme: 'clear',
   motion: 'auto',
   mapList: false,
   goal: 5,

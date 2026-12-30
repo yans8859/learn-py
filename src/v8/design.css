@@ -33,10 +33,6 @@
   backdrop-filter: blur(18px);
   border-color: transparent;
 }
-:root[data-theme='night'] .panel:not(.examlink) {
-  background-color: var(--surface);
-  border-color: var(--line);
-}
 :root[data-theme='night'] .topbar .brand span {
   background: #1b3754;
   color: #8bdeff;
@@ -52,92 +48,8 @@
   color: #cfe5ff;
   background: #142640;
 }
-:root .v-home {
-  display: grid;
-  grid-template-areas: 'switch switch' 'hero stats' 'launch launch' 'trail side';
-  grid-template-columns: minmax(0, 1fr) 350px;
-  gap: 18px 22px;
-}
-:root .v-home:has(.v-resume) {
-  grid-template-areas: 'switch switch' 'hero stats' 'launch launch' 'resume resume' 'trail side';
-}
-.v-home .hero.polar {
-  border-radius: 24px;
-  min-height: 265px;
-}
-:root .v-home .hero-copy .primary {
-  background: linear-gradient(115deg, #5ef2d8, #93dcff) !important;
-  box-shadow: 0 5px 22px #36cfcf30 !important;
-  color: #072537 !important;
-  letter-spacing: 0.03em;
-  border-radius: 14px;
-}
-.v-home .hero-copy .primary:after {
-  display: none;
-}
-.v-home .hero-copy h1 {
-  letter-spacing: 0.01em;
-}
-.v-switch {
-  grid-area: switch;
-  display: flex;
-  padding: 4px;
-  gap: 3px;
-  background: var(--tint);
-  border: 1px solid var(--line);
-  border-radius: 17px;
-  width: min(100%, 440px);
-}
-.v-switch button {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  min-height: 38px;
-  line-height: 1.3;
-  font-weight: 700;
-  color: var(--muted);
-  font-size: 14px;
-  border-radius: 12px;
-}
-.v-switch button[aria-pressed='true'] {
-  background: var(--surface);
-  color: var(--blue);
-  box-shadow: 0 3px 9px #06102318;
-}
-:root[data-theme='night'] .v-switch {
-  background: #0e1b30;
-  border-color: #213550;
-}
-:root[data-theme='night'] .v-switch button[aria-pressed='true'] {
-  background: linear-gradient(110deg, #204385, #264878);
-  box-shadow:
-    inset 0 0 0 1px #80baff42,
-    0 3px 10px #040d1c33;
-  color: #f3fbff;
-}
-:root[data-theme='night'] .v-switch button[aria-pressed='true'] svg {
-  color: #7af2db;
-}
-.v-home .v-metrics {
-  grid-area: stats;
-  box-shadow: var(--lift);
-  padding: 19px 21px;
-  align-self: stretch;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
-  border-radius: 23px;
-}
 .v-flex,
-.v-goal,
-.v-goal span,
-.v-medal,
-.v-streak,
 .v-pins h3,
-.v-resume,
 .v-chips,
 .v-statrow,
 .v-warn,
@@ -155,88 +67,6 @@
   line-height: 1.35;
   margin-right: auto;
 }
-.v-metrics .v-streak {
-  font-size: 12px;
-  color: var(--muted);
-  font-weight: 500;
-  gap: 4px;
-}
-.v-streak svg {
-  color: #ffab51;
-}
-.v-medal {
-  color: var(--gold);
-  background: var(--gold-bg);
-  width: 31px;
-  height: 31px;
-  justify-content: center;
-  border-radius: 10px;
-}
-.v-numbers,
-.v-week {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  gap: 6px;
-}
-.v-numbers > span {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  font-size: 12px;
-  line-height: 1.3;
-  color: var(--muted);
-  min-width: 0;
-}
-.v-numbers b {
-  color: var(--ink);
-  font-size: 20px;
-  line-height: 1.35;
-  font-variant-numeric: tabular-nums;
-}
-.v-numbers b small {
-  color: var(--muted);
-  font-weight: 500;
-  font-size: 12px;
-}
-.v-orbit {
-  border-radius: 50%;
-  width: 59px;
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  background: conic-gradient(var(--blue), var(--ok) var(--pct), var(--track) var(--pct));
-  position: relative;
-}
-.v-orbit b {
-  display: grid;
-  grid-auto-flow: column;
-  place-content: center;
-  align-items: baseline;
-  width: calc(100% - 10px);
-  aspect-ratio: 1;
-  background: var(--surface);
-  border-radius: 50%;
-  color: var(--ok);
-  font-size: 16px;
-}
-.v-orbit b small {
-  font-size: 10px;
-  color: inherit;
-}
-.v-goal {
-  font-size: 12px;
-  gap: 12px;
-  color: var(--muted);
-  width: 100%;
-  white-space: nowrap;
-}
-.v-goal b {
-  color: var(--ink);
-  font-size: 13px;
-}
-.v-goal > i,
 .v-statrow span > i {
   height: 6px;
   border-radius: 12px;
@@ -244,131 +74,32 @@
   flex: 1;
   overflow: hidden;
 }
-.v-goal i i,
 .v-statrow i i {
   height: 100%;
   display: block;
   border-radius: 12px;
   background: linear-gradient(100deg, var(--blue), var(--ok));
 }
-.v-week {
-  color: var(--muted);
-}
-.v-week span {
-  display: grid;
-  gap: 3px;
-  justify-items: center;
-}
-.v-week b {
-  display: grid;
-  place-content: center;
-  border-radius: 10px;
-  width: 30px;
-  height: 30px;
-  font-size: 12px;
-  background: var(--tint);
-  font-weight: 500;
-}
-.v-week .active b,
 .v-grid .hit {
   color: var(--ok);
   background: var(--ok-bg);
 }
-.v-week span:last-child b {
-  box-shadow: 0 0 0 1.5px var(--blue);
-  color: var(--blue);
-}
-.v-week small {
-  font-size: 11px;
-}
-.v-launch {
-  grid-area: launch;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-}
-.v-launch button {
-  padding: 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  text-align: left;
-  box-shadow: var(--lift);
-  min-width: 0;
-}
-.v-launch button > svg,
 .v-statrow > svg {
   margin-left: auto;
   color: var(--muted);
   width: 17px;
 }
-.v-launch button span,
 .v-statrow span {
   display: grid;
   min-width: 0;
   gap: 3px;
   font-size: 15px;
 }
-.v-launch small,
 .v-statrow small,
 .v-reflect small {
   font-size: 12px;
   color: var(--muted);
   font-weight: 400;
-}
-.v-launch i {
-  display: grid;
-  place-items: center;
-  width: 43px;
-  aspect-ratio: 1;
-  border-radius: 14px;
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  color: var(--blue);
-}
-.v-launch button:nth-child(2) i {
-  color: var(--ok);
-}
-.v-launch button:nth-child(3) i {
-  color: #9266ea;
-}
-:root[data-theme='night'] .v-launch button:nth-child(3) i {
-  color: #c2a3ff;
-}
-.v-launch button:nth-child(4) i {
-  color: var(--gold);
-}
-.v-launch i svg {
-  width: 23px;
-  height: 23px;
-  stroke-width: 1.9;
-}
-.v-resume {
-  grid-area: resume;
-  justify-content: flex-start;
-  text-align: left;
-  min-width: 0;
-  font-weight: 700;
-  color: var(--blue);
-  font-size: 13px;
-  gap: 10px;
-  border-radius: 14px;
-  background: var(--soft);
-  padding: 12px 16px;
-  white-space: nowrap;
-}
-.v-resume span {
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--ink);
-  font-weight: 400;
-}
-.v-resume svg {
-  flex-shrink: 0;
 }
 .v-weak {
   padding: 14px 18px;
@@ -384,7 +115,7 @@
 }
 .v-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 6px;
   text-align: center;
   align-items: center;
@@ -392,6 +123,9 @@
 }
 .v-grid button {
   aspect-ratio: 1.18;
+  width:100%;
+  min-width:0;
+  min-height:0;
   display: grid;
   place-items: center;
   background: var(--tint);
@@ -583,8 +317,7 @@
 }
 :root.v-focused .topbar,
 :root.v-focused nav.mobile,
-:root.v-focused .qmeta,
-:root.v-focused .toolbar .position {
+:root.v-focused .qmeta {
   display: none !important;
 }
 :root.v-focused .toolbar {
@@ -602,222 +335,24 @@ summary:focus-visible {
   outline-offset: 3px;
 }
 @media (hover: hover) {
-  .v-launch button:hover,
   .v-keyboard > div button:hover,
   .v-statrow:hover {
     background: var(--soft);
     border-color: var(--blue);
   }
 }
-@media (min-width: 801px) {
-  .v-home > .trail {
-    grid-area: trail;
-  }
-  .v-home > aside {
-    grid-area: side;
-  }
-  .v-home .v-switch {
-    justify-self: start;
-  }
-  .v-home .v-launch {
-    gap: 18px;
-  }
-}
-@media (max-width: 1000px) and (min-width: 801px) {
-  :root .v-home {
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: 15px;
-  }
-  .v-launch button {
-    padding: 12px;
-    gap: 7px;
-  }
-  .v-launch button > svg {
-    display: none;
-  }
-  .v-home .v-metrics {
-    padding: 14px;
-  }
-  .v-home .hero.polar {
-    min-height: 235px;
-  }
-}
 @media (max-width: 800px) {
-  :root .v-home,
-  :root .v-home:has(.v-resume) {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 13px;
-  }
-  .v-home .hero.polar {
-    min-height: 0;
-    border-radius: 21px;
-  }
-  .v-switch {
-    width: 100%;
-    border-radius: 16px;
-  }
-  .v-switch button {
-    min-height: 35px;
-    font-size: 14px;
-    gap: 6px;
-  }
-  .v-home .v-metrics {
-    padding: 14px 16px;
-    gap: 12px;
-    border-radius: 19px;
-  }
-  .v-home .v-metrics h2 {
-    font-size: 16px;
-  }
-  .v-metrics .v-numbers {
-    justify-content: space-around;
-  }
-  .v-metrics .v-week {
-    display: none;
-  }
-  .v-metrics .v-orbit {
-    width: 48px;
-  }
-  .v-orbit b {
-    font-size: 14px;
-    width: calc(100% - 8px);
-  }
-  .v-numbers b {
-    font-size: 18px;
-  }
-  .v-numbers b small,
-  .v-numbers > span {
-    font-size: 11px;
-  }
-  .v-launch {
-    gap: 0;
-    background: var(--surface);
-    padding: 10px 2px;
-    border-radius: 19px;
-    border: 1px solid var(--line);
-  }
-  .v-launch button {
-    display: grid;
-    gap: 5px;
-    justify-items: center;
-    text-align: center;
-    border: none;
-    border-radius: 12px;
-    box-shadow: none;
-    padding: 1px 0;
-    background: none;
-  }
-  .v-launch button > svg,
-  .v-launch small {
-    display: none;
-  }
-  .v-launch button span {
-    font-size: 12px;
-  }
-  .v-launch i {
-    width: 36px;
-    border-radius: 12px;
-  }
-  .v-launch i svg {
-    width: 20px;
-    height: 20px;
-  }
-  .v-streak {
-    margin-right: 3px;
-  }
-  .v-home .trail {
-    padding: 14px 12px 10px;
-  }
-  .v-resume {
-    font-size: 12px;
-    gap: 6px;
-    padding: 10px 12px;
-  }
-  .v-home .hero-copy p {
-    white-space: normal;
-  }
   .v-tips {
     padding: 10px;
   }
-  .v-home aside {
-    display: block;
-  }
-  .v-home aside .examlink,
-  .v-home aside .sidefoot {
-    display: none;
-  }
-  .v-home .shortcuts {
-    padding: 16px;
-  }
-  .v-home .shortcuts h2 {
-    margin-bottom: 6px;
-  }
-  .v-home .shortcuts button {
-    min-height: 50px;
-  }
-  .v-home .shortcuts .tile {
-    width: 35px;
-    height: 35px;
-  }
-  :root .v-home .stop {
-    min-height: 77px;
-  }
-  .v-home .path .stop:not(:last-child)::after {
-    max-height: 45px;
-  }
-  .v-home .stop .trailtext strong {
-    line-height: 1.35;
-  }
 }
 @media (max-width: 600px) {
-  .v-home .hero.polar {
-    min-height: clamp(170px, 48vw, 222px);
-  }
-  .v-home .hero-copy h1.long {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    line-height: 1.3;
-  }
-  .page:has(> .v-home) {
-    padding-top: 6px;
-  }
-  .v-home .hero.polar .hero-copy {
-    padding: 15px 0 16px 17px;
-  }
-  .v-home .hero-copy .primary {
-    margin-top: 14px;
-  }
-  :root .v-home {
-    gap: 11px;
-  }
   .v-grid button {
     aspect-ratio: 1;
   }
   .v-pick button {
     padding: 6px;
     font-size: 12px;
-  }
-}
-@media (max-width: 355px) {
-  .v-goal {
-    gap: 7px;
-  }
-  .v-switch button {
-    font-size: 13px;
-  }
-  .v-numbers b {
-    font-size: 16px;
-  }
-  .v-home .v-metrics {
-    padding: 12px;
-  }
-  .v-home .hero-copy h1 {
-    font-size: 17px;
-  }
-  .v-home .hero-copy p {
-    font-size: 11px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -955,21 +490,6 @@ summary:focus-visible {
 :root:has(.v-max) .fixed.bottom-0 {
   display: none;
 }
-.gaoshu-root .v-home .v-metrics {
-  margin: 0;
-}
-.gaoshu-root .v-home .v-metrics .v-numbers > span {
-  line-height: 1.3;
-}
-.gaoshu-root .v-home .v-metrics h2 {
-  margin: 0 auto 0 0;
-}
-.gaoshu-root .v-home .v-metrics .v-flex {
-  flex-wrap: nowrap;
-}
-.gaoshu-root .v-home .v-metrics .v-flex .v-medal {
-  padding: 0;
-}
 .gaoshu-root .big-solution .big-step {
   cursor: pointer;
 }
@@ -1104,17 +624,7 @@ summary:focus-visible {
 .v-stem {
   overflow: auto;
 }
-.gaoshu-root .v-home .v-metrics {
-  min-height: 0;
-  height: auto;
-}
-.gaoshu-root .v-home .v-metrics button {
-  min-height: 0;
-}
 @media (max-width: 800px) {
-  .gaoshu-root .v-home .v-metrics .v-medal {
-    height: 31px;
-  }
   .v-sheetnav button {
     font-size: 12px;
   }
@@ -1242,26 +752,6 @@ summary:focus-visible {
 }
 .v-reflect {
   width: 100%;
-}
-
-.gaoshu-root .v-scene {
-  position: absolute;
-  pointer-events: none;
-  width: 45%;
-  height: 84%;
-  top: 7%;
-  right: 2%;
-  filter: drop-shadow(0 0 7px #33baff52);
-}
-.gaoshu-root .v-home .hero-copy {
-  max-width: 55%;
-}
-@media (max-width: 480px) {
-  .gaoshu-root .v-scene {
-    top: 5%;
-    width: 45%;
-    right: 1%;
-  }
 }
 .v-logrow {
   display: flex;

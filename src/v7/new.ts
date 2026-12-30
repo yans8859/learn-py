@@ -6,11 +6,15 @@ function theory(
   single: [string, string, string[], number, string],
   bug: [string, string, number, string],
   fill: [string, string, string, string],
+  // 三道题默认同挂一个知识点；个别题考的其实是别的考点时单独改挂，
+  // 保证点「知识点」打开的文章真讲到这道题（2026-12-28 逐题核对）。
+  overrides?: { q?: string; b?: string; m?: string },
 ) {
   const common = { level, patternId, kind: 'choice' as const, stage: '变式' as const };
   const [title, code, options, answer, explanation] = single;
   extra.push({
     ...common,
+    patternId: overrides?.q ?? patternId,
     id: 'q6-' + level,
     title,
     prompt: '阅读代码，选择正确的运行结果。',
@@ -22,6 +26,7 @@ function theory(
   const [name, example, line, note] = bug;
   extra.push({
     ...common,
+    patternId: overrides?.b ?? patternId,
     id: 'b6-' + level,
     title: name,
     prompt: '哪一行需要修改才能实现题目要求？',
@@ -35,6 +40,7 @@ function theory(
   const [sub, text, word, why] = fill;
   extra.push({
     ...common,
+    patternId: overrides?.m ?? patternId,
     id: 'm6-' + level,
     title: sub,
     prompt: text,
@@ -67,6 +73,7 @@ theory(
     'sep',
     'sep 控制多个值之间的分隔符。end 只影响结尾。',
   ],
+  { b: 'branch' },
 );
 theory(
   2,
@@ -90,6 +97,7 @@ theory(
     'continue',
     'continue 跳过一轮，break 结束整个循环。',
   ],
+  { m: 'while-break' },
 );
 theory(
   3,
@@ -113,6 +121,7 @@ theory(
     'len',
     'len 统计字符串的字符数，这里的两个汉字各占一个位置。',
   ],
+  { q: 'slice-adv' },
 );
 theory(
   4,

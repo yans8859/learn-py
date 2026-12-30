@@ -1,11 +1,10 @@
-import { Dashboard, Switcher } from '../v8/Hub';
+import { Dashboard } from '../v8/Hub';
 import { Bookmarks, BookmarkToggle, ReviewSummary } from '../v8/Toolkit';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ChevronRight,
   ChevronDown,
   ArrowRight,
-  Flag,
   Repeat2,
   Braces,
   Code2,
@@ -15,21 +14,13 @@ import {
   Layers,
   Boxes,
   Trophy,
-  SlidersHorizontal,
-  Timer,
-  Shuffle,
   Search,
-  Check,
-  NotebookPen,
-  Flame,
-  Bookmark,
   ArrowUpRight,
   GraduationCap,
   Play,
-  Route,
 } from 'lucide-react';
 import { bank, required, LEVELS, PATTERNS, typeOf } from './bank';
-import { daysAgo, today, isDone, redo, seed } from './store';
+import { today, isDone, redo } from './store';
 import { useApp, Tabs, ProblemRows, types, Top, pad, Text, Blank, Modal } from './shared';
 import {
   SUMMARY_SECTIONS as sections,
@@ -37,12 +28,9 @@ import {
   summaryGroupOf,
   SUMMARY_CATEGORIES as categories,
 } from './summary';
-import { Sparkles, Medal, Star, MountainSnow, Snowflake, Gem, Rocket } from 'lucide-react';
-import { motion } from 'motion/react';
-import { Aurora } from './Aurora';
+import { Star, MountainSnow, Snowflake, Gem, Rocket } from 'lucide-react';
 import { awards, starsFor } from './goals';
-import { Bird } from './Art';
-import { Penguin3D } from './Penguin3D';
+import { Catalog, ClearDesk } from '../atlas/Catalog';
 import { Snippet } from './editor';
 const motifs = [Terminal, Repeat2, Braces, Target, Layers, Code2, Boxes, GraduationCap, Trophy];
 const names = [
@@ -77,53 +65,17 @@ const levels = LEVELS.map((l, i) => ({
 }));
 const doneCount = (items, d) => items.filter((p) => isDone(d.history[p.id])).length;
 export function Home() {
-  const { db, go, open, setFilters, patch, onSubjectChange, gaoshuToday, settings } = useApp();
+  const { db, go, open, pattern, setFilters, patch, onSubjectChange, gaoshuToday, settings } = useApp();
   const [medals, showMedals] = useState(false);
-  const candidate = required.find((p) => !isDone(db.history[p.id])),
-    next = candidate || bank[0],
-    active = levels[next.level - 1];
-  const listStyle = db.mapList,
-    setStyle = (v) => patch({ mapList: v });
-  const [preview, setPreview] = useState(null),
-    timer = useRef(),
-    held = useRef(false);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const wrong = Object.values(db.history).filter(redo).length;
-  const random = () => {
-    const pool = required.filter((p) => !isDone(db.history[p.id]));
-    open((pool.length ? pool : required)[seed() % (pool.length || required.length)].id, bank);
-  };
   function goto(filter) {
     setFilters({ mode: filter, q: '', kind: '全部', level: 0 });
     go('bank');
   }
   return (
-    <div className="home v-home">
-      <Switcher subject="python" change={onSubjectChange} />
-      <div className="hero polar">
-        <Aurora />
-        <div className="hero-copy">
-          <span className="eyebrow">
-            <Flag size={15} fill="currentColor" />
-            {candidate
-              ? '第 ' +
-                pad(next.level) +
-                ' 关 · ' +
-                (next.level <= 4 ? '基础篇' : next.level < 9 ? '进阶篇' : '实战篇')
-              : '已完成全部关卡'}
-          </span>
-          <h1 className={active.name.length > 7 ? 'long' : ''}>
-            {candidate ? active.name : '全关通关！'}
-          </h1>
-          <p>{candidate ? active.sub : '再来一道随机题，保持手感。'}</p>
-          <button className="primary" onClick={() => (candidate ? open(next.id, active.items) : random())}>
-            {candidate ? (Object.keys(db.history).length ? '继续学习' : '开始闯关') : '随机练习'}
-            <ArrowRight size={19} />
-          </button>
-        </div>
-      </div>
+    <>
       <Dashboard
         subject="python"
+        onSubjectChange={onSubjectChange}
         articles={PATTERNS}
         bank={bank}
         hist={db.history}
@@ -134,137 +86,23 @@ export function Home() {
         medals={() => showMedals(true)}
         practice={(list, i = 0) => open(list[i].id, list)}
         special={() => go('training')}
+        openArticle={pattern}
+        levels={levels}
+        stage={(lv) => (lv <= 4 ? '基础篇' : lv < 9 ? '进阶篇' : '实战篇')}
+        compact={db.mapList}
+        setCompact={(mapList) => patch({ mapList })}
+        openLevel={(lv) => go('level/' + lv)}
+        wrong={() => go('review')}
+        notes={db.notes}
+        stars={db.stars}
+        openNotes={() => goto('有笔记')}
+        openStars={() => goto('已收藏')}
+        exam={() => go(db.exam ? 'test' : 'exam')}
+        examRunning={!!db.exam}
+        examHint={db.exam ? '考试计时中' : '10 道混合题 · 交卷看解析'}
       />
       {medals && <MedalRoom close={() => showMedals(false)} />}
-      <div className="trail panel">
-        <div className="flex heading">
-          <h2>
-            闯关路线 <small>共 9 关</small>
-          </h2>
-          <button className="subtle" onClick={() => setStyle(!listStyle)}>
-            {listStyle ? <Route /> : <Layers />}
-            {listStyle ? '地图模式' : '紧凑列表'}
-          </button>
-        </div>
-        <div key={String(listStyle)} className={listStyle ? 'flat' : 'path'}>
-          {levels.map((l, i) => {
-            const Icon = l.Icon,
-              n = doneCount(l.req, db),
-              cleared = n === l.req.length,
-              active = candidate && next.level === l.level;
-            const cancel = () => clearTimeout(timer.current);
-            return (
-              <button
-                key={i}
-                className={'stop ' + (active ? 'current ' : '') + (cleared ? 'passed' : '')}
-                style={{ '--step': i, '--hue': [214, 167, 260, 26, 186, 225, 344, 265, 37][i] }}
-                onPointerDown={() => {
-                  held.current = false;
-                  timer.current = setTimeout(() => {
-                    held.current = true;
-                    setPreview(l);
-                  }, 560);
-                }}
-                onPointerUp={cancel}
-                onPointerCancel={cancel}
-                onPointerLeave={cancel}
-                onContextMenu={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  if (!held.current || !e.detail) go('level/' + l.level);
-                  held.current = false;
-                }}
-              >
-                <span className="node">{cleared ? <Check /> : <Icon />}</span>
-                <span className="trailtext">
-                  <span className="stage">
-                    第 {pad(l.level)} 关{active && <em>当前</em>}
-                  </span>
-                  <strong>{l.name}</strong>
-                  <small>{l.sub}</small>
-                </span>
-                <span className="meter">
-                  <span className="starset" aria-label={starsFor(n, l.req.length) + ' 颗星'}>
-                    {[1, 2, 3].map((k) => (
-                      <Star
-                        size={14}
-                        key={k}
-                        className={k <= starsFor(n, l.req.length) ? 'earned' : ''}
-                        fill="currentColor"
-                      />
-                    ))}
-                  </span>
-                  <span>
-                    {n} <span>/ {l.req.length}</span>
-                  </span>
-                  <span className="bar">
-                    <i style={{ width: (100 * n) / l.req.length + '%' }} />
-                  </span>
-                </span>
-                <ChevronRight className="arr" />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      <aside>
-        <section className="panel examlink">
-          <div>
-            <span className="eyebrow">
-              <Timer size={16} /> 限时挑战
-            </span>
-            <h2>模拟考试</h2>
-            <p>{db.exam ? '上次考试仍在计时' : '10 道混合题 · 交卷看解析'}</p>
-            <button className="primary" onClick={() => go(db.exam ? 'test' : 'exam')}>
-              {db.exam ? '继续考试' : '进入考场'}
-              <ArrowRight size={16} />
-            </button>
-          </div>
-          <div className="clock">
-            <Timer size={108} strokeWidth={1.6} />
-          </div>
-        </section>
-        <section className="panel shortcuts">
-          <h2>快捷练习</h2>
-          {[
-            [Shuffle, '随机一题', '未掌握优先', random],
-            [Bookmark, '我的收藏', db.stars.length + ' 题', () => goto('已收藏')],
-            [
-              NotebookPen,
-              '我的笔记',
-              Object.values(db.notes).filter(Boolean).length + ' 条',
-              () => goto('有笔记'),
-            ],
-            [HistoryIcon, '错题复习', wrong + ' 题', () => go('review')],
-          ].map(([I, n, t, f], i) => (
-            <button className={'link' + i} key={n} onClick={f}>
-              <span className={'tile c' + i}>
-                <I />
-              </span>
-              {n}
-              <small>{t}</small>
-              <ChevronRight size={16} />
-            </button>
-          ))}
-        </section>
-        <div className="sidefoot">Python 3.12 · 企鹅刷题 V8</div>
-      </aside>
-      {preview && (
-        <Modal title={'第 ' + pad(preview.level) + ' 关'} close={() => setPreview(null)}>
-          <h3>{preview.name}</h3>
-          <p>{preview.desc}</p>
-          <p>
-            {preview.req.length} 道必做
-            {preview.items.length > preview.req.length
-              ? ' · ' + (preview.items.length - preview.req.length) + ' 道选做'
-              : ''}{' '}
-            · 其中 {preview.items.filter((p) => p.kind === 'program').length} 道编程
-          </p>
-          <button className="primary" onClick={() => go('level/' + preview.level)}>
-            进入关卡 <ChevronRight />
-          </button>
-        </Modal>
-      )}
-    </div>
+    </>
   );
 }
 function MedalRoom({ close }) {
@@ -280,7 +118,8 @@ function MedalRoom({ close }) {
         </div>
         <p>
           每关独立完成三分之一、三分之二和全部题目时，各点亮一颗星。当前共获得{' '}
-          <b>{levels.reduce((s, l) => s + starsFor(doneCount(l.req, db), l.req.length), 0)} / 27</b> 颗星。
+          <b>{levels.reduce((s, l) => s + starsFor(doneCount(l.req, db), l.req.length), 0)} / 27</b>{' '}
+          颗星。
         </p>
       </div>
       <div className="awardGrid">
@@ -320,11 +159,8 @@ function Weaknesses({ scope }) {
     </div>
   );
 }
-function HistoryIcon() {
-  return <Repeat2 />;
-}
 export function Library({ level, review }) {
-  const { db, filters, setFilters, open, go, pattern, perGroup, still } = useApp();
+  const { db, filters, setFilters, open, go, pattern, perGroup } = useApp();
   const l = levels[level - 1],
     scope = l ? l.items : review ? bank.filter((p) => redo(db.history[p.id])) : bank;
   const group = review ? 'review' : String(level);
@@ -363,15 +199,12 @@ export function Library({ level, review }) {
   const next = list.find((p) => !isDone(db.history[p.id])) || list[0];
   const patterns = l ? PATTERNS.filter((p) => p.level === level) : [];
   return (
-    <div className={'narrow library ' + (l ? 'levelpage' : '')}>
+    <div className={'narrow library ' + (l ? 'levelpage' : review ? 'review-page' : 'catalog-page')}>
       {l && <Top label="返回地图" />}
-      {review && (
-        <ReviewSummary subject="python" bank={bank} hist={db.history} practice={(l) => open(l[0].id, l)} />
-      )}
       <div className="pageTitle">
         <div>
           {l && <span className="eyebrow">第 {pad(level)} 关</span>}
-          <h1>{l ? l.name : review ? '错题本' : '全部题库'}</h1>
+          <h1>{l ? l.name : review ? '错题本' : 'Python 题库'}</h1>
           <p>
             {l
               ? l.desc
@@ -392,6 +225,14 @@ export function Library({ level, review }) {
           </button>
         )}
       </div>
+      {review && (
+        <ReviewSummary
+          subject="python"
+          bank={bank}
+          hist={db.history}
+          practice={(l) => open(l[0].id, l)}
+        />
+      )}
       {l && (
         <div className="chips">
           <span>
@@ -406,67 +247,21 @@ export function Library({ level, review }) {
       )}
       {review && scope.length > 0 && <Weaknesses scope={scope} />}
       {review && !scope.length ? (
-        <div className="panel empty">
-          <Penguin3D still={still} fallback={<Bird className="largeBird" />} />
-          <h2>暂时没有错题</h2>
-          <p>答错或参考解法后才做对的题会收在这里。</p>
-          <button className="secondary" onClick={() => go('bank')}>
-            去题库练习
-          </button>
-        </div>
+        <ClearDesk go={() => go('bank')} />
       ) : (
-        <div className="panel listbox">
-          <div className="filters">
-            <label className="search">
-              <Search />
-              <input
-                type="search"
-                value={f.q}
-                placeholder={l ? '搜索本关题目' : '搜索题目、代码或笔记'}
-                onChange={(e) => change({ q: e.target.value })}
-              />
-            </label>
-            {!l && (
-              <select
-                aria-label="关卡"
-                value={f.level}
-                onChange={(e) => change({ level: +e.target.value })}
-              >
-                <option value={0}>全部关卡</option>
-                {levels.map((z) => (
-                  <option value={z.level} key={z.level}>
-                    第 {z.level} 关
-                  </option>
-                ))}
-              </select>
-            )}
-            <select aria-label="状态" value={f.mode} onChange={(e) => change({ mode: e.target.value })}>
-              {modes.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex">
-            <Tabs items={['全部', ...types]} value={f.kind} change={(kind) => change({ kind })} />
-            <small>{list.length} 题</small>
-          </div>
-          {list.length ? (
-            <ProblemRows list={list} />
-          ) : (
-            <Blank
-              action={
-                <button
-                  className="secondary"
-                  onClick={() => change({ mode: '全部状态', level: 0, q: '', kind: '全部' })}
-                >
-                  清空筛选
-                </button>
-              }
-            >
-              没找到符合条件的题目
-            </Blank>
-          )}
-        </div>
+        <Catalog
+          levels={l ? null : levels}
+          modes={modes}
+          kinds={types}
+          list={list}
+          all={scope}
+          value={f}
+          change={change}
+          placeholder={l ? '搜索本关题目' : '搜索题目、代码或笔记'}
+          clear={() => change({ mode: '全部状态', level: 0, q: '', kind: '全部', page: 1 })}
+          side={!review && !l}
+          renderRows={(rows) => <ProblemRows list={rows} scope={list} />}
+        />
       )}
     </div>
   );
@@ -500,7 +295,7 @@ export function Knowledge() {
     <div className="narrow">
       <div className="pageTitle">
         <div>
-          <h1>知识库</h1>
+          <h1>Python 知识库</h1>
           <p>
             {sections.length} 篇速记 · {PATTERNS.length} 个知识点详解
           </p>
@@ -510,6 +305,7 @@ export function Knowledge() {
           <input
             type="search"
             value={term}
+            aria-label="搜索知识点或语法"
             placeholder="搜索知识点或语法"
             onChange={(e) => set(e.target.value)}
           />
@@ -534,17 +330,18 @@ export function Knowledge() {
               change={(x) => choose(categories[labels.indexOf(x)].label)}
             />
           </div>
-          <div className="articles">
+          <div className="articles panel">
             {list.map((s) => (
               <details
-                className="panel article"
+                className="article"
                 key={s.title}
                 open={expanded.includes(s.title)}
                 onToggle={(e) => toggle(s.title, e.currentTarget.open)}
               >
                 <summary>
-                  <BookOpen />
-                  {summaryShortTitle(s.title)}
+                  <span className="article-no">{pad(sections.indexOf(s) + 1)}</span>
+                  <span>{summaryShortTitle(s.title)}</span>
+                  <small>{labels[categories.findIndex((c) => c.key === summaryGroupOf(s.title))]}</small>
                   <ChevronDown />
                 </summary>
                 <ul>

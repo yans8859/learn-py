@@ -10,6 +10,7 @@ import { fetchItem, storeItem, mutate, warnStorage } from './storage';
 import { historyKey } from './learning';
 import { answerForReview, plans, freeze, newPaper, gradeSheet, testKey } from './paperModel';
 import { Modal } from '../v7/shared';
+import { ExamHeader, ExamPlan } from '../atlas/ExamPage';
 const pad = (n) => String(n).padStart(2, '0');
 function canRead(s, c) {
   return (
@@ -42,13 +43,8 @@ export function ExamHome({ course, state, onStart }) {
     }
   }
   return (
-    <div className="narrow">
-      <div className="pageTitle">
-        <div>
-          <h1>模拟考</h1>
-          <p>{course.label} · 满分 100 分 · 暂离后继续计时</p>
-        </div>
-      </div>
+    <div className="narrow exam-entry">
+      <ExamHeader label={course.label} />
       {saved ? (
         <section className="panel statement">
           <h2>{plans[saved.mode].title} · 进行中</h2>
@@ -59,31 +55,30 @@ export function ExamHome({ course, state, onStart }) {
           </button>
         </section>
       ) : (
-        Object.entries(plans).map(([id, mode]) => (
-          <section className="panel statement v-testcard" key={id}>
-            <div className="v-flex">
-              <h2>{mode.title}</h2>
-              <span className="soft">
-                <Timer size={15} />
-                {mode.minutes} 分钟
-              </span>
-            </div>
-            <p>
-              {mode.parts
-                .map(([kind, n, p]) => KIND_LABEL[kind] + ' ' + n + ' × ' + p + ' 分')
-                .join(' · ')}
-            </p>
-            <p>
-              {id === 'mixed'
-                ? '含 4 道手写或打字大题。交卷后按分步解析自评，分数计入总分。'
-                : '20 道客观题。交卷后自动评分，答错的题收进错题本。'}
-            </p>
-            <button className="primary" disabled={busy || saved === undefined} onClick={() => start(id)}>
-              {id === 'mixed' ? <PenLine /> : <Timer />}
-              {id === 'mixed' ? '开始手写综合卷' : '开始模拟考'}
-            </button>
-          </section>
-        ))
+        <div className="exam-plans">
+          {Object.entries(plans).map(([id, mode]) => (
+            <ExamPlan
+              key={id}
+              title={mode.title + ' · ' + mode.parts.reduce((sum, [, n]) => sum + n, 0) + ' 题'}
+              minutes={mode.minutes}
+              parts={mode.parts.map(([kind, n, pts]) => [KIND_LABEL[kind], n, pts])}
+            >
+              <p>
+                {id === 'mixed'
+                  ? '大题可手写或打字。交卷后逐步自评，分数计入总分。'
+                  : '交卷后自动评分，答错的题会收进错题本。'}
+              </p>
+              <button
+                className="primary"
+                disabled={busy || saved === undefined}
+                onClick={() => start(id)}
+              >
+                {id === 'mixed' ? <PenLine /> : <Timer />}
+                {id === 'mixed' ? '开始手写综合卷' : '开始模拟考'}
+              </button>
+            </ExamPlan>
+          ))}
+        </div>
       )}
       {!!state.exams.length && (
         <section className="panel statement">

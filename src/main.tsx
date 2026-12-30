@@ -6,6 +6,9 @@ import "./v7/v7.css";
 import "./gaoshu/theme.css";
 import "katex/dist/katex.min.css";
 import "./v8/design.css";
+import "./atlas/base.css";
+import "./atlas/home.css";
+import "./atlas/study.css";
 import "./fonts.css";
 
 const queryClient = new QueryClient({

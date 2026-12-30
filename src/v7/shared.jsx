@@ -47,7 +47,7 @@ export function Tabs({ items, value, change, name = '分类' }) {
     </div>
   );
 }
-export function Modal({ title, children, close, wide = false }) {
+export function Modal({ title, children, close, wide = false, className = '' }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -61,7 +61,8 @@ export function Modal({ title, children, close, wide = false }) {
   }, []);
   return (
     <dialog
-      className={wide ? 'wide' : ''}
+      aria-label={title}
+      className={(wide ? 'wide ' : '') + className}
       ref={ref}
       onCancel={(e) => {
         e.preventDefault();
@@ -122,7 +123,7 @@ export function Status({ id }) {
     </span>
   );
 }
-export function ProblemRows({ list }) {
+export function ProblemRows({ list, scope = list }) {
   const { open, db } = useApp();
   return (
     <div className="questions">
@@ -133,7 +134,7 @@ export function ProblemRows({ list }) {
           <button
             key={p.id}
             className="qrow"
-            onClick={() => open(p.id, list)}
+            onClick={() => open(p.id, scope)}
             style={{ animationDelay: Math.min(i, 5) * 28 + 'ms' }}
           >
             <span className={'tile c' + types.indexOf(kind)}>

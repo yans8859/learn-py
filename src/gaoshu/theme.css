@@ -1,11 +1,3 @@
-/* 高数部分样式：与 Python V7 同款版式（顶栏/极光大卡/学习进度/今日复习/
-   闯关路线/底栏直接复用 v7.css 的类），这里只做三件事：
-   1. Tailwind 只取 theme+utilities，不带 preflight，免得全局重置动到 V7；
-      utilities 不放 layer，否则无层的 V7 元素规则会盖过工具类。
-   2. 颜色变量与 V7 四主题（清爽/积木/纸墨/极光）逐项对齐，
-      高数自己的工具类（--surface/--accent 等）与 V7 类（--ink/--blue 等）
-      在同一主题下取同一套色，两边看起来是一套界面。
-   3. 抵消 V7 全局元素规则与 Tailwind 工具类互相干扰的几处。 */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css";
 @import "tailwindcss-safe-area";
@@ -108,36 +100,12 @@
   .gaoshu-root[data-theme="paper"] { --radius: 17px; }
 }
 
-/* 极光大卡：同一张极光图只取山景部分（企鹅在图右 68% 以外，
-   背景放大到 175% 只露左 57%），叠加函数图像，不与 Python 串味 */
-.gaoshu-root .hero.polar {
-  background: #061435 var(--aurora-img) 0% 50% / 175% auto no-repeat !important;
-}
-.gaoshu-root .polar p {
-  white-space: normal;
-  max-width: 92%;
-}
-
 /* V7 版式类在高数里的对齐恢复：.flex 工具类被下面改成 stretch，
    统计卡/目标/路线标题这几处要 V7 的 space-between + 居中 */
-.gaoshu-root .stats > .flex,
-.gaoshu-root .goal .flex,
-.gaoshu-root .trail .heading {
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
 .gaoshu-root .row {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-/* 路线小球按钮与今日复习卡：V7 的 display 布局别被按钮重置盖掉 */
-.gaoshu-root .stop {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  text-align: left;
 }
 .gaoshu-root .plan {
   display: flex;
@@ -180,14 +148,10 @@
 .gaoshu-root .plan > span:nth-child(2) {
   min-width: 0;
 }
-.gaoshu-root .examlink p {
-  max-width: 80%;
-}
 .gaoshu-root .medalbtn,
 .gaoshu-root .subtle {
   min-height: 0;
 }
-.gaoshu-root .shortcuts button,
 .gaoshu-root .topic button {
   display: flex;
   align-items: center;
@@ -469,4 +433,3 @@
 }
 
 /* 首页整道大题入口：桌面占满一行，手机在今日复习下、闯关路线上 */
-.gaoshu-root .home .big-entry { grid-column: 1 / -1; }

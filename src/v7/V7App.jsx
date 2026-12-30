@@ -1,48 +1,22 @@
-import { Backup, clearExtras } from '../v8/Backup';
+import { clearExtras } from '../v8/Backup';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { NavGlow, stopParty } from './Aurora';
-import { ReadingPrefs } from '../v8/Toolkit';
+import { stopParty } from './Aurora';
+import { Header } from '../atlas/Shell';
+import { StudyPreferences } from '../atlas/Preferences';
 import { api } from '../api';
 import licensesUrl from './licenses.txt?url';
-import auroraUrl from './aurora-img';
-import {
-  BookOpen,
-  NotebookTabs,
-  SquareTerminal,
-  Timer,
-  Sun,
-  Moon,
-  Blocks,
-  Book,
-  Settings,
-  Compass,
-  LayoutGrid,
-} from 'lucide-react';
 import { logAnswer } from '../v8/learning';
 import { KEY, load, fresh, finish, redo, record } from './store';
 import { bank, byId } from './bank';
-import { Bird } from './Art';
-import { Context, useApp, Modal, Tabs } from './shared';
+import { Context, useApp } from './shared';
 import { Home, Library, Knowledge, Pattern } from './Pages';
 import { Practice, ExamStart, Exam, Report } from './Practice';
-const nav = [
-  ['home', '学习地图', Compass],
-  ['bank', '题库', LayoutGrid],
-  ['knowledge', '知识库', BookOpen],
-  ['review', '错题本', NotebookTabs],
-  ['lab', '实验室', SquareTerminal],
-];
 const defaults = { q: '', mode: '全部状态', kind: '全部', level: 0 };
 // 历史栈模型：底栏五页是栈底，互相切换只 replace、不压栈，宿主返回键
 // 在底栏页一次就退出空间；关卡/题目/模拟考是钻取层，push 一层，返回
 // 逐层退回（题目→题单→地图）。模拟考三页互相 replace，不叠层。
 const TAB_ROUTES = new Set(['home', 'bank', 'knowledge', 'review', 'lab']);
 const EXAM_ROUTES = new Set(['exam', 'test', 'result']);
-// 极光背景图走打包资源路径，CSS 里用 var(--aurora-img) 引用
-document.documentElement.style.setProperty(
-  '--aurora-img',
-  'url("' + new URL(auroraUrl, document.baseURI).href + '")',
-);
 // 服务端进度同步：attempts 是空间数据库里的作答流水。V7 本地记录由
 // store.load() 从 V6 记录转换；SYNC_KEY 沿用 V6 的键，记已反映到本地的
 // 服务端条数，避免把已迁移的 attempts 再叠加一遍。新提交双写回服务端，
@@ -65,72 +39,14 @@ function Preferences({ close }) {
   const { db, update, patch, toast, go, onSubjectChange } = useApp();
   const [prompt, set] = useState(null),
     [lic, show] = useState(false);
-  const themes = [
-    ['clear', '清爽', Sun],
-    ['blocks', '积木', Blocks],
-    ['paper', '纸墨', Book],
-    ['night', '极光', Moon],
-  ];
   return (
-    <Modal title="学习设置" close={close}>
-      <h3>学什么</h3>
-      <Tabs
-        items={['Python', '高数上', '高数下']}
-        value="Python"
-        name="学什么"
-        change={(name) =>
-          onSubjectChange(name === '高数上' ? 'gaoshu' : name === '高数下' ? 'gaoshu2' : 'python')
-        }
-      />
-      <h3>界面主题</h3>
-      <div className="swatches">
-        {themes.map(([id, label, I]) => (
-          <button
-            className={'theme-' + id + (db.theme === id ? ' chosen' : '')}
-            key={id}
-            aria-pressed={db.theme === id}
-            onClick={() => patch({ theme: id })}
-          >
-            <I />
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="prefmotion">
-        <div>
-          <h3>动态效果</h3>
-          <small>跟随系统的减少动态效果设置</small>
-        </div>
-        <button
-          role="switch"
-          aria-label="动态效果"
-          aria-checked={db.motion !== 'off'}
-          className="switch"
-          onClick={() => patch({ motion: db.motion === 'off' ? 'auto' : 'off' })}
-        >
-          <span />
-        </button>
-      </div>
-      <h3>每日目标</h3>
-      <Tabs
-        items={['3 题', '5 题', '10 题', '15 题', '20 题']}
-        value={db.goal + ' 题'}
-        change={(s) => patch({ goal: parseInt(s) })}
-      />
-      <p>Python、高数上、高数下共用计数，三门刷的题一起算。</p>
-      <h3>编辑器字号</h3>
-      <Tabs
-        items={['14', '15', '16', '18', '20']}
-        value={'' + db.font}
-        change={(s) => patch({ font: +s })}
-      />
-      <ReadingPrefs />
-      <h3>复习安排</h3>
-      <p>
-        错题当天重练，参考解析后答对的题次日重做。独立答对后，按 3、7、14、30
-        天的间隔安排回顾。同一天多次答对只推进一次。
-      </p>
-      <Backup subject="python" />
+    <StudyPreferences
+      subject="python"
+      settings={db}
+      patch={patch}
+      onSubjectChange={onSubjectChange}
+      close={close}
+    >
       <div className="row actions">
         <button
           className="plain bad"
@@ -187,7 +103,7 @@ function Preferences({ close }) {
               .catch(() => show('许可文本加载失败。'));
         }}
       >
-        <summary>企鹅刷题 V8 · 极光版 · 运行说明及许可</summary>
+        <summary>企鹅刷题 V8 · 运行说明及许可</summary>
         <p>
           Python 3.12.7 / Pyodide
           0.27.7。仅支持随包附带的标准库。学习判题忽略行尾空格和制表符，严格判题保留空格。两种模式均允许一个输出末尾换行。每次限时
@@ -195,7 +111,7 @@ function Preferences({ close }) {
         </p>
         {lic && <pre>{lic}</pre>}
       </details>
-    </Modal>
+    </StudyPreferences>
   );
 }
 export function App({ onSubjectChange, gaoshuToday = 0 }) {
@@ -220,6 +136,7 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
     scroller = useRef({}),
     prev = useRef(loc),
     scope = useRef([]),
+    picks = useRef(new Map()),
     origin = useRef('home'),
     // 自己记一份历史栈（entries + 当前位置），切底栏页时靠它退回栈底；
     // pending 是退回途中要落到的底栏页，popstate 时完成 replace。
@@ -345,7 +262,10 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
     } else go(route === 'practice' ? origin.current || 'home' : 'home', true);
   }
   function open(id, list, replace = false) {
-    if (route !== 'practice') origin.current = loc;
+    if (route !== 'practice') {
+      origin.current = loc;
+      picks.current.clear();
+    }
     scope.current = list.map((p) => p.id || p);
     go('practice/' + id, replace);
   }
@@ -430,6 +350,7 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
     toast,
     pattern,
     scope: scope.current,
+    picks: picks.current,
   };
   let view = <Home />;
   if (route === 'level' && +arg > 0 && +arg <= 9 && Number.isInteger(+arg))
@@ -445,56 +366,31 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
   if (route === 'result') view = db.report ? <Report /> : <ExamStart />;
   const current =
     route === 'training' ? 'lab' : route === 'practice' ? origin.current.split('/')[0] : route;
-  const top = (slot) =>
-    nav.map(([path, label, I]) => (
-      <button
-        key={path}
-        aria-current={path === current || (path === 'home' && current === 'level') ? 'page' : undefined}
-        onClick={() => {
+  return (
+    <Context.Provider value={ctx}>
+      <Header
+        subject="python"
+        current={current === 'level' ? 'home' : EXAM_ROUTES.has(current) ? 'exam' : current}
+        navigate={(path) => {
           if (path === 'bank' && route === 'bank') setFilters(defaults);
           go(path);
         }}
+        review={Object.values(db.history).filter(redo).length}
+        exam={() => go(db.exam ? 'test' : 'exam')}
+        running={!!db.exam}
+        theme={db.theme}
+        setTheme={(theme) => patch({ theme })}
+        settings={settings}
       >
-        {(path === current || (path === 'home' && current === 'level')) && (
-          <NavGlow slot={slot} still={still} />
-        )}
-        <I />
-        <span>{label}</span>
-        {path === 'review' && Object.values(db.history).some(redo) && <i />}
-      </button>
-    ));
-  return (
-    <Context.Provider value={ctx}>
-      <header className="topbar">
-        <div className="wrap">
-          <button className="brand" onClick={() => go('home')}>
-            <Bird />
-            企鹅刷题<span>Python</span>
-          </button>
-          <nav>{top('top')}</nav>
-          <div className="tools">
-            <button
-              className={'examtop ' + (db.exam ? 'running' : '')}
-              onClick={() => go(db.exam ? 'test' : 'exam')}
-            >
-              <Timer />
-              <span>{db.exam ? '续考' : '模拟考'}</span>
-            </button>
-            <button className="icon" onClick={settings} aria-label="设置" title="设置">
-              <Settings />
-            </button>
+        {bad && (
+          <div className="warn" role="alert">
+            浏览器无法保存当前进度，请在设置里导出备份。
           </div>
-        </div>
-      </header>
-      {bad && (
-        <div className="warn" role="alert">
-          浏览器无法保存当前进度，请在设置里导出备份。
-        </div>
-      )}
-      <main className={'wrap page route-' + (route === 'training' ? 'lab' : route)} key={loc}>
-        {view}
-      </main>
-      <nav className="mobile">{top('bottom')}</nav>
+        )}
+        <main className={'wrap page route-' + (route === 'training' ? 'lab' : route)} key={loc}>
+          {view}
+        </main>
+      </Header>
       {modal && <Preferences close={() => show(null)} />}
       {pid && <Pattern id={pid} close={() => pattern(null)} />}
       {notice && (

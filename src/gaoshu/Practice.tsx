@@ -1,9 +1,10 @@
 import { logAnswer, touch } from '../v8/learning';
-import { FocusToggle, HintSteps, MathKeys, Reflection } from '../v8/Toolkit';
+import { QuestionNav, NextQuestion } from '../atlas/QuestionNav';
+import { HintSteps, MathKeys, Reflection } from '../v8/Toolkit';
 import { warnStorage } from '../v8/storage';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, BookOpen, Check, ChevronRight, Eye, RotateCcw, Star, X } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Eye, RotateCcw, Star, X, NotebookPen } from 'lucide-react';
 // Static build: note field limit matches the space version's action field.
 const FIELDS = {
   setGaoshuFavorite: { note: { maxLength: 2000 } },
@@ -13,7 +14,7 @@ import type { Course } from './course';
 import { gradeFill } from './grade';
 import { KIND_LABEL, STATUS_LABEL, type State, type Status } from './store';
 import { Tex } from './Tex';
-import { BigPractice } from './BigPractice';
+import { BigPractice, type ScoreDraft } from './BigPractice';
 
 interface Props {
   course: Course;
@@ -26,7 +27,16 @@ interface Props {
   onOpenArticle: (id: string) => void;
 }
 
-export function Practice({ course, ids, start, state, status, onPractice, onBack, onOpenArticle }: Props) {
+export function Practice({
+  course,
+  ids,
+  start,
+  state,
+  status,
+  onPractice,
+  onBack,
+  onOpenArticle,
+}: Props) {
   const queryClient = useQueryClient();
   const [index, setIndex] = useState(start);
   const [selected, setSelected] = useState<number | null>(null);
@@ -37,20 +47,87 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [shake, setShake] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const scoring = useRef(new Map<number, ScoreDraft>());
+  const pending = useRef(
+    new Map<number, { choice: number | null; text: string; seen: boolean; note: string | null }>(),
+  );
 
   const q = course.byId.get(ids[index] ?? '');
   const fav = state.favorites.find((f) => f.problemId === q?.id);
   const article = course.articles.find((a) => a.id === q?.kp);
 
-  useEffect(() => {
+  function chooseQuestion(at: number) {
+    if (at === index || !ids[at]) return;
+    if (result === null || noteDraft !== null) {
+      pending.current.set(index, {
+        choice: result === null ? selected : null,
+        text: result === null ? input : '',
+        seen: result === null && viewed,
+        note: noteDraft,
+      });
+    } else pending.current.delete(index);
+    setIndex(at);
+    window.scrollTo(0, 0);
+  }
+  useLayoutEffect(() => {
     if (q) touch(course.subject, q.id);
-    setSelected(null);
-    setInput('');
+    const entry = pending.current.get(index);
+    setSelected(entry?.choice ?? null);
+    setInput(entry?.text ?? '');
+    setViewed(entry?.seen ?? false);
     setResult(null);
     setShowExplain(false);
-    setViewed(false);
-    setNoteDraft(null);
+    setNoteDraft(entry?.note ?? null);
+    setShake(false);
   }, [index]);
+  useEffect(() => {
+    if (result === null) return;
+    const raf = requestAnimationFrame(() =>
+      feedback.current?.scrollIntoView({
+        block: 'nearest',
+        behavior:
+          document.documentElement.dataset.motion === 'off' ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches
+            ? 'instant'
+            : 'smooth',
+      }),
+    );
+    return () => cancelAnimationFrame(raf);
+  }, [result]);
+  useEffect(() => {
+    if (!q || q.kind === 'big') return;
+    function keydown(e: KeyboardEvent) {
+      const el = e.target;
+      if (
+        !(el instanceof HTMLElement) ||
+        e.altKey ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.repeat ||
+        e.isComposing ||
+        document.querySelector('dialog[open]') ||
+        el.closest('textarea,input,[contenteditable],select')
+      )
+        return;
+      if (result === null && q?.options && q.kind !== 'fill' && /^[abcd1-4]$/i.test(e.key)) {
+        const pos = /^\d$/.test(e.key) ? Number(e.key) - 1 : 'ABCD'.indexOf(e.key.toUpperCase());
+        if (pos < q.options.length) {
+          e.preventDefault();
+          if (el !== document.body && !el.closest('.opt')) el.blur();
+          setSelected(pos);
+        }
+      }
+      if (e.key === 'Enter' && (!el.closest('button,summary') || el.closest('.opt.selected'))) {
+        e.preventDefault();
+        if (result === null) submit();
+        else if (index + 1 < ids.length) chooseQuestion(index + 1);
+        else onBack();
+      }
+    }
+    window.addEventListener('keydown', keydown);
+    return () => window.removeEventListener('keydown', keydown);
+  });
 
   const record = useMutation({
     mutationFn: (args: Parameters<Course['recordAttempt']>[0]) => course.recordAttempt(args),
@@ -109,10 +186,70 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
     });
   }
 
+  function editNote() {
+    setNoteDraft(noteDraft ?? fav?.note ?? '');
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLInputElement>('.study-note input');
+      field?.focus({ preventScroll: true });
+      field?.scrollIntoView({ block: 'center' });
+    });
+  }
+  const noteEditor = (
+    <div className="study-note">
+      {noteDraft === null ? (
+        fav?.note && (
+          <button type="button" onClick={editNote}>
+            <NotebookPen size={15} />
+            {fav.note}
+          </button>
+        )
+      ) : (
+        <div className="flex gap-2">
+          <input
+            {...(course.subject === 'gaoshu2'
+              ? FIELDS.setGaoshu2Favorite.note
+              : FIELDS.setGaoshuFavorite.note)}
+            aria-label="笔记"
+            value={noteDraft}
+            maxLength={2000}
+            onChange={(e) => setNoteDraft(e.target.value)}
+            placeholder="记一句自己的提醒"
+            className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface2)] px-2.5 py-1.5 text-sm outline-none focus:border-[var(--accent)]"
+          />
+          <button
+            type="button"
+            className="primary shrink-0 px-3"
+            onClick={() => {
+              saveFav.mutate({ problemId: q.id, starred: fav?.starred ?? false, note: noteDraft });
+              setNoteDraft(null);
+            }}
+          >
+            保存
+          </button>
+          <button
+            type="button"
+            className="icon"
+            aria-label="取消编辑笔记"
+            onClick={() => setNoteDraft(null)}
+          >
+            <X />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
+  const entries = ids.map((id) => ({
+    id,
+    title: course.byId.get(id)?.title ?? id,
+    status: status.get(id) ?? 'new',
+  }));
   if (q.kind === 'big') {
     return (
       <BigPractice
         onPractice={onPractice}
+        rows={entries}
+        jump={chooseQuestion}
         key={q.id}
         course={course}
         q={q}
@@ -124,11 +261,13 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
         note={fav?.note ?? ''}
         articleTitle={article?.title}
         onBack={onBack}
-        onNext={() => (isLast ? onBack() : setIndex(index + 1))}
+        onNext={() => (isLast ? onBack() : chooseQuestion(index + 1))}
         onToggleStar={() =>
           saveFav.mutate({ problemId: q.id, starred: !fav?.starred, note: fav?.note ?? '' })
         }
-        onSaveNote={(note) => saveFav.mutate({ problemId: q.id, starred: fav?.starred ?? false, note })}
+        onEditNote={editNote}
+        noteEditor={noteEditor}
+        scoring={scoring.current}
         onOpenArticle={() => article && onOpenArticle(article.id)}
         onRecord={recordAttempt}
       />
@@ -175,18 +314,25 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
   }
 
   return (
-    <div className="narrow pb-24">
-      <div className="toolbar">
-        <button type="button" className="back" onClick={onBack}>
-          <ArrowLeft /> 返回
+    <div className="narrow math-quiz study-board">
+      <QuestionNav
+        rows={entries}
+        jump={chooseQuestion}
+        back={onBack}
+        course={course.label}
+        at={index}
+        keys={q.kind === 'fill' ? 'fill' : 'choice'}
+        side
+      >
+        <button
+          type="button"
+          className={'icon' + (fav?.note ? ' marked' : '')}
+          aria-label="题目笔记"
+          title="题目笔记"
+          onClick={editNote}
+        >
+          <NotebookPen />
         </button>
-        <FocusToggle />
-        <span className="position">
-          <b>{index + 1}</b> / {ids.length}
-          <span className="bar">
-            <i style={{ width: `${((index + (result !== null ? 1 : 0)) / ids.length) * 100}%` }} />
-          </span>
-        </span>
         <button
           type="button"
           aria-label={fav?.starred ? '取消收藏' : '收藏'}
@@ -198,7 +344,7 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
         >
           <Star fill={fav?.starred ? 'currentColor' : 'none'} />
         </button>
-      </div>
+      </QuestionNav>
 
       <section className={`panel statement ${shake ? 'shake' : ''}`}>
         <div className="qmeta">
@@ -207,22 +353,24 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
             {q.opt ? ' · 选做' : ''}
           </span>
           <em>{q.src}</em>
+          {st !== 'new' && (
+            <span
+              className={`rounded-full px-2 py-0.5 ${
+                st === 'done'
+                  ? 'bg-[var(--good)]/20 text-[var(--good)]'
+                  : st === 'wrong'
+                    ? 'bg-[var(--bad)]/20 text-[var(--bad)]'
+                    : st === 'pending'
+                      ? 'bg-[var(--gold)]/20 text-[var(--gold)]'
+                      : 'bg-[var(--surface2)] text-[var(--dim)]'
+              }`}
+            >
+              {STATUS_LABEL[st]}
+            </span>
+          )}
         </div>
         <h1>{q.title}</h1>
-        <div className="mb-1 flex items-center gap-2 text-xs">
-          <span
-            className={`rounded-full px-2 py-0.5 ${
-              st === 'done'
-                ? 'bg-[var(--good)]/20 text-[var(--good)]'
-                : st === 'wrong'
-                  ? 'bg-[var(--bad)]/20 text-[var(--bad)]'
-                  : st === 'pending'
-                    ? 'bg-[var(--gold)]/20 text-[var(--gold)]'
-                    : 'bg-[var(--surface2)] text-[var(--dim)]'
-            }`}
-          >
-            {STATUS_LABEL[st]}
-          </span>
+        <div className="status mb-1 text-xs">
           {viewed && result === null && (
             <span className="text-[var(--gold)]">已看解析 · 做对算待独立完成</span>
           )}
@@ -232,7 +380,7 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
         </div>
 
         {q.kind !== 'fill' && q.options && (
-          <div className="options">
+          <div className="options" role="group" aria-label="选择答案">
             {q.options.map((opt, i) => {
               const isSel = selected === i;
               const isRight = result !== null && i === q.answer;
@@ -243,6 +391,7 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
                   type="button"
                   disabled={result !== null}
                   aria-label={`选项 ${'ABCD'[i]}`}
+                  aria-pressed={isSel}
                   onClick={() => setSelected(i)}
                   className={`opt ${isRight ? 'right' : isWrongSel ? 'wrong' : isSel ? 'selected' : ''}`}
                 >
@@ -270,7 +419,7 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
               disabled={result !== null}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') submit();
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) submit();
               }}
               maxLength={500}
               placeholder="在这里填"
@@ -292,7 +441,7 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
           />
         )}
         {result !== null && (
-          <div className={`pop hint ${result ? 'ok' : 'bad'}`} role="status">
+          <div ref={feedback} className={`pop hint ${result ? 'ok' : 'bad'}`} role="status">
             {result ? (
               viewed ? (
                 '对了。这次看过解析，记为待独立完成——之后独立做对才从错题本移出。'
@@ -330,44 +479,8 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
             onPractice={(list: typeof course.bank) => onPractice(list.map((x) => x.id))}
           />
         )}
-        <div className="mt-3">
-          {noteDraft === null ? (
-            <button
-              type="button"
-              onClick={() => setNoteDraft(fav?.note ?? '')}
-              className="text-xs text-[var(--dim)]"
-            >
-              {fav?.note ? `笔记：${fav.note}` : '＋ 写笔记'}
-            </button>
-          ) : (
-            <div className="flex gap-2">
-              <input
-                {...(course.subject === 'gaoshu2'
-                  ? FIELDS.setGaoshu2Favorite.note
-                  : FIELDS.setGaoshuFavorite.note)}
-                aria-label="笔记"
-                value={noteDraft}
-                onChange={(e) => setNoteDraft(e.target.value)}
-                placeholder="记一句自己的提醒"
-                className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface2)] px-2.5 py-1.5 text-sm outline-none focus:border-[var(--accent)]"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  saveFav.mutate({ problemId: q.id, starred: fav?.starred ?? false, note: noteDraft });
-                  setNoteDraft(null);
-                }}
-                className="primary shrink-0 px-3"
-              >
-                保存
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <div className="fixed inset-x-0 bottom-0 z-20 pb-safe">
-        <div className="wrap flex gap-2 pb-3">
+        {noteEditor}
+        <div className="choiceBar math-actions">
           {result === null ? (
             <>
               {!showExplain && (
@@ -390,6 +503,7 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
               >
                 提交
               </button>
+              {!isLast && <NextQuestion next={() => chooseQuestion(index + 1)} />}
             </>
           ) : (
             <>
@@ -400,7 +514,7 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
               )}
               <button
                 type="button"
-                onClick={() => (isLast ? onBack() : setIndex(index + 1))}
+                onClick={() => (isLast ? onBack() : chooseQuestion(index + 1))}
                 className="primary flex-1"
               >
                 {isLast ? '完成，返回' : '下一题'} <ChevronRight size={17} />
@@ -408,7 +522,7 @@ export function Practice({ course, ids, start, state, status, onPractice, onBack
             </>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

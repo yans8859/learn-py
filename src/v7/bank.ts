@@ -18,7 +18,7 @@ const OPTIONAL = new Set([
   'p-lcm',
 ]);
 
-// 第 9 关显式顺序：判题程序题打头，紧跟同类找错/默写；
+// 第 9 关显式顺序：原题程序题打头，紧跟同类找错/默写；
 // 后面按考点把选择、找错、默写交错排，航站牌挑战收尾。
 const LEVEL9_ORDER = [
   'p9-my-sum',
@@ -68,6 +68,9 @@ const LEVEL9_ORDER = [
 const LEVEL9_INDEX = new Map(LEVEL9_ORDER.map((id, i) => [id, i]));
 const STAGE_ORDER: Record<string, number> = { 引导: 0, 变式: 1, 混排: 2 };
 const PATTERN_INDEX = new Map(PATTERNS.map((p, i) => [p.id, i]));
+// eval-convert 是后补的知识点（原挂 io-basics，点「知识点」看不到 eval 讲解）。
+// 排序时与 io-basics 同位，c-eval 在第 1 关的位置不变，不打乱已排好的题序。
+PATTERN_INDEX.set('eval-convert', PATTERN_INDEX.get('io-basics') ?? 0);
 
 // 关内顺序：必做在前、选做在后；必做内按 stage 引导→变式→混排，
 // 同 stage 按考点（pattern）顺序，追加题（q6/b6/m6/v6/ice/缺口题）
@@ -137,9 +140,9 @@ export const named: Record<string, any[]> = {
   'p-function-prime': ['is_prime', [25], {}, false],
   'p-func-default-args': ['total', [1, 2, -1], { scale: 3 }, 6],
   'p-recursion-fact': ['fact', [6], {}, 720],
-  'p9-my-sum': ['sum_multiples', [12, 5], {}, 15],
+  'p9-my-sum': ['my_sum', [12], {}, 30],
   'p9-dot-product': [
-    'dot_product',
+    'func',
     [
       [2, 3],
       [-1, 5],
@@ -147,7 +150,7 @@ export const named: Record<string, any[]> = {
     {},
     13,
   ],
-  'p9-make-form': ['make_plural', ['baby'], {}, 'babies'],
+  'p9-make-form': ['makeForm', ['study'], {}, 'studies'],
 };
 export function submission(p: any) {
   return p.tests.map((t: any, i: number) => ({

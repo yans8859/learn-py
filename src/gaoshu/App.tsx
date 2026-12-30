@@ -1,46 +1,26 @@
-import { Backup, clearExtras } from '../v8/Backup';
-import { Dashboard, Switcher } from '../v8/Hub';
-import { MathScene } from '../v8/MathScene';
+import { clearExtras } from '../v8/Backup';
+import { Dashboard } from '../v8/Hub';
+import { Catalog, ClearDesk } from '../atlas/Catalog';
+import { Header } from '../atlas/Shell';
+import { read, write } from '../v8/storage';
 import { timeline } from '../v8/learning';
-import { BookmarkToggle, Bookmarks, ReviewSummary, ReadingPrefs } from '../v8/Toolkit';
-import { useEffect, useMemo, useState } from 'react';
+import { BookmarkToggle, Bookmarks, ReviewSummary } from '../v8/Toolkit';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
-  ArrowRight,
-  Blocks,
-  Book,
   BookOpen,
-  Check,
   ChevronRight,
   CircleCheck,
   CircleX,
-  Compass,
-  Flag,
   History,
-  Infinity as InfinityIcon,
-  Layers,
-  LayoutGrid,
   ListChecks,
   ListOrdered,
-  Moon,
-  Mountain,
   NotebookPen,
-  NotebookTabs,
   PenLine,
   Play,
-  Route,
-  Scale,
   Search,
-  Settings,
-  Shapes,
-  Sigma,
-  Sparkles,
   Star,
-  Sun,
-  Timer,
-  TrendingUp,
-  Trophy,
 } from 'lucide-react';
 import type { Course } from './course';
 import type { Q } from './data/types';
@@ -56,8 +36,8 @@ import {
   type Status,
 } from './store';
 import { Tex } from './Tex';
-import { Bird } from '../v7/Art';
-import { Modal, Tabs } from '../v7/shared';
+import { Modal } from '../v7/shared';
+import { StudyPreferences } from '../atlas/Preferences';
 import {
   patchShared,
   readShared,
@@ -67,38 +47,18 @@ import {
   type ThemeId,
 } from '../sharedSettings';
 
-// 高数上/高数下与 Python 同款版式：顶栏（企鹅刷题+模拟考+设置）、极光大卡、
-// 学习进度、今日复习、闯关路线、底栏五页，类名直接复用 v7.css；
-// 底栏第五个 Python 是实验室、高数没有实验室，放模拟考（顶部也有入口）。
-// 两门高数共用这套界面，题库/知识库/进度表由 course 配置区分。
-type Tab = 'home' | 'bank' | 'knowledge' | 'review' | 'exam';
+// 上、下册复用目录、导航和答题组件，练习记录仍按科目隔离。
+type Tab = 'home' | 'bank' | 'knowledge' | 'review' | 'written' | 'exam';
 type Route =
   | { name: Tab }
   | { name: 'level'; lv: number }
-  | { name: 'practice'; ids: string[]; start: number }
+  | { name: 'practice'; ids: string[]; start: number; from?: Tab }
   | { name: 'article'; id: string }
   | { name: 'examRun' };
 
-const TABS: { id: Tab; label: string; icon: typeof Compass }[] = [
-  { id: 'home', label: '学习地图', icon: Compass },
-  { id: 'bank', label: '题库', icon: LayoutGrid },
-  { id: 'knowledge', label: '知识库', icon: BookOpen },
-  { id: 'review', label: '错题本', icon: NotebookTabs },
-  { id: 'exam', label: '模拟考', icon: Timer },
-];
-
-const LEVEL_ICONS_UP = [
-  InfinityIcon,
-  TrendingUp,
-  Mountain,
-  Scale,
-  Sigma,
-  Layers,
-  Shapes,
-  Sparkles,
-  Trophy,
-];
-const LEVEL_ICONS_DOWN = [Sigma, Shapes, Mountain, Layers, Route, InfinityIcon];
+const emptyFilter = { q: '', mode: '全部状态', level: 0, kind: '全部', page: 1 };
+type Filter = typeof emptyFilter;
+const TABS: Tab[] = ['home', 'bank', 'knowledge', 'review', 'written', 'exam'];
 const KIND_ICONS = { choice: ListChecks, fill: PenLine, step: ListOrdered, big: NotebookPen } as const;
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -126,7 +86,12 @@ function QuestionRow({
   const Icon = KIND_ICONS[q.kind];
   const tile = q.kind === 'choice' ? 'c0' : q.kind === 'fill' ? 'c1' : q.kind === 'big' ? 'c3' : 'c2';
   return (
-    <button type="button" onClick={onClick} className="qrow" aria-label={`${q.title} ${STATUS_LABEL[st]}`}>
+    <button
+      type="button"
+      onClick={onClick}
+      className="qrow"
+      aria-label={`${q.title} ${STATUS_LABEL[st]}`}
+    >
       <span className={`tile ${tile}`}>
         <Icon />
       </span>
@@ -172,6 +137,16 @@ export function GaoshuApp({
   const stateQuery = useQuery({ queryKey: [course.queryKey], queryFn: course.getState });
   const [route, setRoute] = useState<Route>({ name: 'home' });
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [bankFilter, setBankFilter] = useState(emptyFilter);
+  const [writtenFilter, setWrittenFilter] = useState(emptyFilter);
+  const [articleTerm, setArticleTerm] = useState('');
+  const [reading, setReading] = useState<string | null>(null);
+  const article =
+    reading && route.name === 'practice' ? course.articles.find((a) => a.id === reading) : null;
+  const restoreY = useRef(0);
+  useLayoutEffect(() => {
+    window.scrollTo(0, restoreY.current);
+  }, [route]);
   // 共用设置（主题/动态效果/每日目标/字号）与 Python 那边同一份
   const [shared, setShared] = useState<SharedSettings>(readShared);
   const patch = (delta: Partial<SharedSettings>) => {
@@ -186,13 +161,7 @@ export function GaoshuApp({
     if (meta) {
       meta.setAttribute(
         'content',
-        shared.theme === 'night'
-          ? '#080f20'
-          : shared.theme === 'paper'
-            ? '#f5f1e9'
-            : shared.theme === 'blocks'
-              ? '#eff9f5'
-              : '#f3f6fb',
+        getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
       );
     }
   }, [shared.theme, shared.motion, route.name]);
@@ -218,28 +187,45 @@ export function GaoshuApp({
   // 历史栈模型：底栏五页互相切换只 replace、不压栈；关卡/题目/文章/模拟考是
   // 钻取层，push 一层，返回逐层退回。
   function go(next: Route, replace = false) {
+    if (next.name === 'practice') next = { ...next, from: activeTab };
+    setReading(null);
+    restoreY.current = 0;
     setRoute(next);
     try {
-      if (replace) history.replaceState({ route: next }, '');
-      else history.pushState({ route: next }, '');
+      const nextState = { route: next, subject: course.subject };
+      if (replace) history.replaceState(nextState, '');
+      else {
+        history.replaceState(
+          { ...history.state, route, subject: course.subject, top: window.scrollY },
+          '',
+        );
+        history.pushState(nextState, '');
+      }
     } catch {
       /* 宿主不支持时忽略 */
     }
     window.scrollTo(0, 0);
   }
   function goTab(tab: Tab) {
+    if (tab === route.name) {
+      if (tab === 'bank') setBankFilter(emptyFilter);
+      if (tab === 'written') setWrittenFilter(emptyFilter);
+      if (tab === 'knowledge') setArticleTerm('');
+    }
     go({ name: tab }, true);
   }
   useEffect(() => {
     try {
-      history.replaceState({ route: { name: 'home' } }, '');
+      history.scrollRestoration = 'manual';
+      history.replaceState({ route: { name: 'home' }, subject: course.subject }, '');
     } catch {
       /* ignore */
     }
     const onPop = (e: PopStateEvent) => {
-      const r = (e.state as { route?: Route } | null)?.route;
-      setRoute(r ?? { name: 'home' });
-      window.scrollTo(0, 0);
+      setReading(null);
+      const entry = e.state?.subject === course.subject ? e.state : null;
+      restoreY.current = entry?.top ?? 0;
+      setRoute(entry?.route ?? { name: 'home' });
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -252,27 +238,16 @@ export function GaoshuApp({
     }
   }
 
-  const activeTab: Tab = TABS.some((t) => t.id === route.name)
+  const activeTab: Tab = TABS.includes(route.name as Tab)
     ? (route.name as Tab)
     : route.name === 'examRun'
       ? 'exam'
-      : 'home';
-  const immersive = route.name === 'practice' || route.name === 'examRun';
-  const navButtons = TABS.map(({ id, label, icon: Icon }) => (
-    <button
-      key={id}
-      type="button"
-      aria-label={label}
-      aria-current={activeTab === id ? 'page' : undefined}
-      onClick={() => goTab(id)}
-    >
-      {activeTab === id && <span className="navlight" aria-hidden="true" />}
-      <Icon />
-      <span>{label}</span>
-      {id === 'review' && stats.wrong + stats.pending > 0 && <i />}
-    </button>
-  ));
-
+      : route.name === 'article'
+        ? 'knowledge'
+        : route.name === 'practice'
+          ? (route.from ?? 'home')
+          : 'home';
+  const immersive = route.name === 'examRun';
   return (
     <div
       className="gaoshu-root min-h-screen"
@@ -280,123 +255,120 @@ export function GaoshuApp({
       data-motion={shared.motion === 'off' ? 'off' : 'on'}
       style={{ '--gs-font': `${shared.font}px` } as React.CSSProperties}
     >
-      {!immersive && (
-        <header className="topbar">
-          <div className="wrap">
-            <button
-              type="button"
-              className="brand"
-              aria-label={`企鹅刷题 ${course.label} 学习地图`}
-              onClick={() => goTab('home')}
-            >
-              <Bird />
-              企鹅刷题<span>{course.label}</span>
-            </button>
-            <nav aria-label="主导航">{navButtons}</nav>
-            <div className="tools">
-              <button type="button" className="examtop" onClick={() => goTab('exam')}>
-                <Timer />
-                <span>模拟考</span>
+      <Header
+        subject={course.subject}
+        current={activeTab}
+        navigate={goTab}
+        review={stats.wrong + stats.pending}
+        theme={shared.theme}
+        setTheme={(theme: ThemeId) => patch({ theme })}
+        exam={() => goTab('exam')}
+        settings={() => setSettingsOpen(true)}
+        immersive={immersive}
+      >
+        <main className="wrap page">
+          {stateQuery.isError && stateQuery.data && (
+            <p role="status" className="v-warn">
+              显示上次保存的进度。
+              <button className="subtle" onClick={() => stateQuery.refetch()}>
+                重新同步
               </button>
-              <button
-                type="button"
-                className="icon"
-                aria-label="设置"
-                title="设置"
-                onClick={() => setSettingsOpen(true)}
-              >
-                <Settings />
+            </p>
+          )}
+          {stateQuery.isPending ? (
+            <div className="py-16 text-center text-sm text-[var(--dim)]">加载进度中…</div>
+          ) : stateQuery.isError && !stateQuery.data ? (
+            <div className="py-16 text-center text-sm">
+              <p className="text-[var(--bad)]">暂时无法读取学习进度，请重试。</p>
+              <button type="button" onClick={() => stateQuery.refetch()} className="primary mt-3 px-4">
+                重试
               </button>
             </div>
-          </div>
-        </header>
-      )}
-      <main className="wrap page">
-        {stateQuery.isError && stateQuery.data && (
-          <p role="status" className="v-warn">
-            显示上次保存的进度。
-            <button className="subtle" onClick={() => stateQuery.refetch()}>
-              重新同步
-            </button>
-          </p>
-        )}
-        {stateQuery.isPending ? (
-          <div className="py-16 text-center text-sm text-[var(--dim)]">加载进度中…</div>
-        ) : stateQuery.isError && !stateQuery.data ? (
-          <div className="py-16 text-center text-sm">
-            <p className="text-[var(--bad)]">暂时无法读取学习进度，请重试。</p>
-            <button type="button" onClick={() => stateQuery.refetch()} className="primary mt-3 px-4">
-              重试
-            </button>
-          </div>
-        ) : route.name === 'home' ? (
-          <HomePage
-            onSubjectChange={onSubjectChange}
-            course={course}
-            state={state}
-            status={status}
-            stats={stats}
-            goal={shared.goal}
-            todayCount={todayCount}
-            onLevel={(lv) => go({ name: 'level', lv })}
-            onPractice={(ids, start) => go({ name: 'practice', ids, start })}
-            onExam={() => goTab('exam')}
-            onReview={() => goTab('review')}
-            onSettings={() => setSettingsOpen(true)}
-          />
-        ) : route.name === 'level' ? (
-          <LevelPage
-            course={course}
-            lv={route.lv}
-            status={status}
-            starred={starred}
-            onBack={back}
-            onPractice={(ids, start) => go({ name: 'practice', ids, start })}
-          />
-        ) : route.name === 'practice' ? (
-          <Practice
-            key={route.ids.join(',') + route.start}
-            onPractice={(ids) => go({ name: 'practice', ids, start: 0 })}
-            course={course}
-            ids={route.ids}
-            start={route.start}
-            state={state}
-            status={status}
-            onBack={back}
-            onOpenArticle={(id) => go({ name: 'article', id })}
-          />
-        ) : route.name === 'bank' ? (
-          <BankPage
-            course={course}
-            status={status}
-            starred={starred}
-            onPractice={(ids, start) => go({ name: 'practice', ids, start })}
-          />
-        ) : route.name === 'knowledge' ? (
-          <KnowledgePage course={course} onOpen={(id) => go({ name: 'article', id })} />
-        ) : route.name === 'article' ? (
-          <ArticlePage course={course} id={route.id} onBack={back} />
-        ) : route.name === 'review' ? (
-          <ReviewPage
-            state={state}
-            course={course}
-            status={status}
-            starred={starred}
-            onPractice={(ids, start) => go({ name: 'practice', ids, start })}
-          />
-        ) : route.name === 'exam' ? (
-          <ExamHome course={course} state={state} onStart={() => go({ name: 'examRun' })} />
-        ) : (
-          <ExamRun course={course} onExit={back} />
-        )}
-      </main>
+          ) : route.name === 'home' ? (
+            <HomePage
+              onSubjectChange={onSubjectChange}
+              course={course}
+              state={state}
+              status={status}
+              goal={shared.goal}
+              todayCount={todayCount}
+              onLevel={(lv) => go({ name: 'level', lv })}
+              onPractice={(ids, start) => go({ name: 'practice', ids, start })}
+              onExam={() => goTab('exam')}
+              onArticle={(id) => go({ name: 'article', id })}
+              onReview={() => goTab('review')}
+              onSettings={() => setSettingsOpen(true)}
+            />
+          ) : route.name === 'level' ? (
+            <LevelPage
+              course={course}
+              lv={route.lv}
+              status={status}
+              starred={starred}
+              onBack={back}
+              onPractice={(ids, start) => go({ name: 'practice', ids, start })}
+            />
+          ) : route.name === 'practice' ? (
+            <Practice
+              key={route.ids.join(',') + route.start}
+              onPractice={(ids) => go({ name: 'practice', ids, start: 0 })}
+              course={course}
+              ids={route.ids}
+              start={route.start}
+              state={state}
+              status={status}
+              onBack={back}
+              onOpenArticle={setReading}
+            />
+          ) : route.name === 'bank' || route.name === 'written' ? (
+            <BankPage
+              key={route.name}
+              written={route.name === 'written'}
+              value={route.name === 'written' ? writtenFilter : bankFilter}
+              update={route.name === 'written' ? setWrittenFilter : setBankFilter}
+              notes={Object.fromEntries(state.favorites.map((f) => [f.problemId, f.note ?? '']))}
+              course={course}
+              status={status}
+              starred={starred}
+              onPractice={(ids, start) => go({ name: 'practice', ids, start })}
+            />
+          ) : route.name === 'knowledge' ? (
+            <KnowledgePage
+              course={course}
+              query={articleTerm}
+              setQuery={setArticleTerm}
+              onOpen={(id) => go({ name: 'article', id })}
+            />
+          ) : route.name === 'article' ? (
+            <ArticlePage course={course} id={route.id} onBack={back} />
+          ) : route.name === 'review' ? (
+            <ReviewPage
+              toBank={() => {
+                setBankFilter(emptyFilter);
+                goTab('bank');
+              }}
+              state={state}
+              course={course}
+              status={status}
+              starred={starred}
+              onPractice={(ids, start) => go({ name: 'practice', ids, start })}
+            />
+          ) : route.name === 'exam' ? (
+            <ExamHome course={course} state={state} onStart={() => go({ name: 'examRun' })} />
+          ) : (
+            <ExamRun course={course} onExit={back} />
+          )}
+        </main>
+      </Header>
 
-      {!immersive && (
-        <nav className="mobile" aria-label="主导航">
-          {navButtons}
-        </nav>
+      {article && (
+        <Modal title={article.title} close={() => setReading(null)} wide>
+          <BookmarkToggle subject={course.subject} id={article.id} />
+          <div className="reading-body">
+            <Tex text={article.body} />
+          </div>
+        </Modal>
       )}
-
       {settingsOpen && (
         <SettingsModal
           course={course}
@@ -416,12 +388,12 @@ function HomePage({
   course,
   state,
   status,
-  stats,
   goal,
   todayCount,
   onLevel,
   onPractice,
   onExam,
+  onArticle,
   onReview,
   onSettings,
 }: {
@@ -431,22 +403,17 @@ function HomePage({
   goal: number;
   todayCount: number;
   status: Map<string, Status>;
-  stats: ReturnType<typeof overall>;
   onLevel: (lv: number) => void;
   onPractice: (ids: string[], start: number) => void;
   onExam: () => void;
+  onArticle: (id: string) => void;
   onReview: () => void;
   onSettings: () => void;
 }) {
   const [medals, showMedals] = useState(false);
-  const [listStyle, setListStyle] = useState(false);
-  const nextQ = course.bank.find((q) => !q.opt && status.get(q.id) !== 'done');
-  const active = course.levels[(nextQ?.lv ?? course.levels.length) - 1] ?? course.levels[0]!;
+  const [listStyle, setListStyle] = useState(() => read(course.subject + '.compact') === true);
   const totalStars = course.levels.reduce((s, l) => s + levelStat(l.lv, status, course.bank).stars, 0);
-  const wrongQs = course.bank.filter((q) => status.get(q.id) === 'wrong');
-  const pendingQs = course.bank.filter((q) => status.get(q.id) === 'pending');
   const hist = timeline(state.attempts);
-  const warmQueue = course.bank.filter((q) => !q.opt && status.get(q.id) !== 'done').slice(0, 5);
   const bigQs = course.bank.filter((q) => q.kind === 'big');
 
   const notes = state.favorites.filter((f) => f.note && course.byId.has(f.problemId));
@@ -464,41 +431,41 @@ function HomePage({
     return map;
   }, [state.attempts]);
   return (
-    <div className="home v-home">
-      <Switcher subject={course.subject} change={onSubjectChange} />
-      <div className="hero polar">
-        <MathScene surface={course.subject === 'gaoshu2'} />
-        <div className="hero-copy">
-          <span className="eyebrow">
-            <Flag size={15} fill="currentColor" />
-            {nextQ ? `第 ${pad(active.lv)} 关 · ${course.stage(active.lv)}` : '已完成全部关卡'}
-          </span>
-          <h1 className={active.name.length > 7 ? 'long' : ''}>{nextQ ? active.name : '全关通关！'}</h1>
-          <p>{nextQ ? course.heroSubs[active.lv - 1] : '再来一道随机题，保持手感。'}</p>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              if (nextQ) {
-                const ids = course.bank.filter((q) => q.lv === nextQ.lv).map((q) => q.id);
-                onPractice(ids, ids.indexOf(nextQ.id));
-              } else {
-                const all = warmQueue.length ? warmQueue : course.bank.filter((q) => !q.opt);
-                onPractice(
-                  all.map((q) => q.id),
-                  Math.floor(Math.random() * all.length),
-                );
-              }
-            }}
-          >
-            {nextQ ? (stats.tried ? '继续学习' : '开始闯关') : '随机练习'}
-            <ArrowRight size={19} />
-          </button>
-        </div>
-      </div>
-
+    <>
       <Dashboard
         subject={course.subject}
+        onSubjectChange={onSubjectChange}
+        levels={course.levels}
+        heroSubs={course.heroSubs}
+        stage={course.stage}
+        openLevel={onLevel}
+        openArticle={onArticle}
+        compact={listStyle}
+        setCompact={(value: boolean) => {
+          setListStyle(value);
+          write(course.subject + '.compact', value);
+        }}
+        notes={Object.fromEntries(notes.map((f) => [f.problemId, f.note]))}
+        stars={saved.map((f) => f.problemId)}
+        openStars={() =>
+          onPractice(
+            saved.map((f) => f.problemId),
+            0,
+          )
+        }
+        openNotes={() =>
+          onPractice(
+            notes.map((f) => f.problemId),
+            0,
+          )
+        }
+        wrong={onReview}
+        exam={onExam}
+        examHint={
+          state.exams.length
+            ? `已考 ${state.exams.length} 次 · 最高 ${Math.max(...state.exams.map((e) => e.score))} 分`
+            : '标准卷 · 手写综合卷'
+        }
         articles={course.articles}
         bank={course.bank}
         hist={hist}
@@ -534,140 +501,7 @@ function HomePage({
           </div>
         </Modal>
       )}
-      <div className="trail panel">
-        <div className="flex heading">
-          <h2>
-            闯关路线 <small>共 {course.levels.length} 关</small>
-          </h2>
-          <button type="button" className="subtle" onClick={() => setListStyle(!listStyle)}>
-            {listStyle ? <Route /> : <Layers />}
-            {listStyle ? '地图模式' : '紧凑列表'}
-          </button>
-        </div>
-        <div key={String(listStyle)} className={listStyle ? 'flat' : 'path'}>
-          {course.levels.map((level, i) => {
-            const s = levelStat(level.lv, status, course.bank);
-            const cleared = s.done === s.required;
-            const isCurrent = nextQ?.lv === level.lv;
-            const Icon = (course.subject === 'gaoshu2' ? LEVEL_ICONS_DOWN : LEVEL_ICONS_UP)[i] ?? Trophy;
-            return (
-              <button
-                key={level.lv}
-                type="button"
-                className={`stop ${isCurrent ? 'current ' : ''}${cleared ? 'passed' : ''}`}
-                style={{ '--step': i, '--hue': course.hues[i] } as React.CSSProperties}
-                aria-label={`第 ${level.lv} 关 ${level.name}，已对 ${s.done}/${s.required}`}
-                onClick={() => onLevel(level.lv)}
-              >
-                <span className="node">{cleared ? <Check /> : <Icon />}</span>
-                <span className="trailtext">
-                  <span className="stage">
-                    第 {pad(level.lv)} 关{isCurrent && <em>当前</em>}
-                  </span>
-                  <strong>{level.name}</strong>
-                  <small>{level.sub}</small>
-                </span>
-                <span className="meter">
-                  <StarSet n={s.stars} />
-                  <span>
-                    {s.done} <span>/ {s.required}</span>
-                  </span>
-                  <span className="bar">
-                    <i style={{ width: (s.required ? (100 * s.done) / s.required : 0) + '%' }} />
-                  </span>
-                </span>
-                <ChevronRight className="arr" />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <aside>
-        <section className="panel examlink">
-          <div>
-            <span className="eyebrow">
-              <Timer size={16} /> 限时挑战
-            </span>
-            <h2>模拟考试</h2>
-            <p>
-              {state.exams.length
-                ? `已考 ${state.exams.length} 次 · 最高 ${Math.max(...state.exams.map((e) => e.score))} 分`
-                : '标准卷 · 手写综合卷'}
-            </p>
-            <button type="button" className="primary" onClick={onExam}>
-              进入考场 <ArrowRight size={16} />
-            </button>
-          </div>
-          <div className="clock">
-            <Timer size={108} strokeWidth={1.6} />
-          </div>
-        </section>
-        <section className="panel shortcuts">
-          <h2>快捷练习</h2>
-          <button type="button" className="link0" onClick={onReview}>
-            <span className="tile c0">
-              <History />
-            </span>
-            错题复习
-            <small>{wrongQs.length + pendingQs.length} 题</small>
-            <ChevronRight size={16} />
-          </button>
-          <button
-            type="button"
-            className="link1"
-            onClick={() => {
-              const pool = course.bank.filter((q) => !q.opt && status.get(q.id) !== 'done');
-              const pick = pool[Math.floor(Math.random() * pool.length)] ?? course.bank[0]!;
-              const ids = course.bank.filter((q) => q.lv === pick.lv).map((q) => q.id);
-              onPractice(ids, ids.indexOf(pick.id));
-            }}
-          >
-            <span className="tile c1">
-              <Sparkles />
-            </span>
-            随机一题
-            <small>未掌握优先</small>
-            <ChevronRight size={16} />
-          </button>
-          <button
-            type="button"
-            className="link2"
-            disabled={!saved.length}
-            onClick={() =>
-              onPractice(
-                saved.map((q) => q.problemId),
-                0,
-              )
-            }
-          >
-            <span className="tile c2">
-              <Star />
-            </span>
-            我的收藏<small>{saved.length} 题</small>
-            <ChevronRight size={16} />
-          </button>
-          <button
-            type="button"
-            className="link3"
-            disabled={!notes.length}
-            onClick={() =>
-              onPractice(
-                notes.map((q) => q.problemId),
-                0,
-              )
-            }
-          >
-            <span className="tile c3">
-              <NotebookPen />
-            </span>
-            我的笔记<small>{notes.length} 条</small>
-            <ChevronRight size={16} />
-          </button>
-        </section>
-        <div className="sidefoot">{course.label} · 企鹅刷题 V8</div>
-      </aside>
-    </div>
+    </>
   );
 }
 
@@ -743,131 +577,108 @@ function LevelPage({
 }
 
 function BankPage({
+  written,
   course,
   status,
   starred,
+  value,
+  update,
+  notes,
   onPractice,
 }: {
+  written: boolean;
   course: Course;
   status: Map<string, Status>;
   starred: Set<string>;
+  value: Filter;
+  update: (value: Filter) => void;
+  notes: Record<string, string>;
   onPractice: (ids: string[], start: number) => void;
 }) {
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<'all' | Status | 'starred'>('all');
-  const [kind, setKind] = useState<'all' | Q['kind']>('all');
-  const [lv, setLv] = useState(0);
-  const list = course.bank.filter((q) => {
-    if (kind !== 'all' && q.kind !== kind) return false;
-    if (lv && q.lv !== lv) return false;
-    if (filter === 'starred' && !starred.has(q.id)) return false;
-    if (filter !== 'all' && filter !== 'starred' && (status.get(q.id) ?? 'new') !== filter) return false;
-    if (query && !`${q.title}${q.src}${q.stem}`.toLowerCase().includes(query.toLowerCase())) return false;
-    return true;
+  const all = written ? course.bank.filter((q) => q.kind === 'big') : course.bank;
+  const term = value.q.trim().toLowerCase();
+  const modes = ['全部状态', '未做', '已对', '错题', '待独立完成', '已收藏', '有笔记'];
+  const list = all.filter((q) => {
+    if (value.level && q.lv !== value.level) return false;
+    if (value.kind !== '全部' && KIND_LABEL[q.kind] !== value.kind) return false;
+    if (value.mode === '已收藏' && !starred.has(q.id)) return false;
+    if (value.mode === '有笔记' && !notes[q.id]) return false;
+    if (
+      !['全部状态', '已收藏', '有笔记'].includes(value.mode) &&
+      STATUS_LABEL[status.get(q.id) ?? 'new'] !== value.mode
+    )
+      return false;
+    return !term || [q.title, q.src, q.stem, notes[q.id]].join(' ').toLowerCase().includes(term);
   });
-  const chips: { id: typeof filter; label: string }[] = [
-    { id: 'all', label: '全部' },
-    { id: 'new', label: '未做' },
-    { id: 'done', label: '已对' },
-    { id: 'wrong', label: '错题' },
-    { id: 'pending', label: '待独立' },
-    { id: 'starred', label: '收藏' },
-  ];
+  const ids = list.map((q) => q.id);
+  const first = Math.max(
+    0,
+    list.findIndex((q) => status.get(q.id) !== 'done'),
+  );
   return (
-    <div className="narrow">
+    <div className="narrow library catalog-page">
       <div className="pageTitle">
         <div>
-          <h1>题库</h1>
-          <p>
-            共 {course.bank.length} 题 · 必做 {course.bank.filter((q) => !q.opt).length} · 选做{' '}
-            {course.bank.filter((q) => q.opt && q.kind !== 'big').length} · 整道大题{' '}
-            {course.bank.filter((q) => q.kind === 'big').length}
-          </p>
-        </div>
-        <label className="search">
-          <Search size={16} />
-          <input
-            aria-label="搜索题目"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜题名、题型…"
-          />
-        </label>
-      </div>
-      <section className="panel listbox">
-        <div className="flex filters">
-          <div className="tabs" role="group" aria-label="按状态筛选">
-            {chips.map((chip) => (
-              <button
-                key={chip.id}
-                type="button"
-                aria-pressed={filter === chip.id}
-                className={filter === chip.id ? 'active' : ''}
-                onClick={() => setFilter(chip.id)}
-              >
-                {chip.label}
-              </button>
-            ))}
-          </div>
-          <select aria-label="按关卡筛选" value={lv} onChange={(e) => setLv(Number(e.target.value))}>
-            <option value={0}>全部关卡</option>
-            {course.levels.map((l) => (
-              <option key={l.lv} value={l.lv}>
-                第 {l.lv} 关
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="tabs" role="group" aria-label="按题型筛选">
-          {(
-            [
-              { id: 'all', label: '全部题型' },
-              { id: 'choice', label: '选择' },
-              { id: 'fill', label: '填空' },
-              { id: 'step', label: '步骤' },
-              { id: 'big', label: '大题' },
-            ] as { id: typeof kind; label: string }[]
-          ).map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              aria-pressed={kind === chip.id}
-              className={kind === chip.id ? 'active' : ''}
-              onClick={() => setKind(chip.id)}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-        <small>共 {list.length} 题</small>
-        <div className="questions">
-          {list.map((q, i) => (
-            <QuestionRow
-              key={q.id}
-              q={q}
-              st={status.get(q.id) ?? 'new'}
-              starred={starred.has(q.id)}
-              onClick={() =>
-                onPractice(
-                  list.map((x) => x.id),
-                  i,
-                )
-              }
-            />
-          ))}
-          {list.length === 0 && (
-            <div className="empty">
-              <p>没有符合的题目，换个筛选试试。</p>
-            </div>
+          <h1>
+            {course.label} {written ? '大题练习' : '题库'}
+          </h1>
+          {written ? (
+            <p>共 {all.length} 道大题 · 支持手写和打字</p>
+          ) : (
+            <p>
+              {all.filter((q) => !q.opt).length} 道必做 ·{' '}
+              {all.filter((q) => q.opt && q.kind !== 'big').length} 道选做 ·{' '}
+              {all.filter((q) => q.kind === 'big').length} 道大题
+            </p>
           )}
         </div>
-      </section>
+        {list.length > 0 && (
+          <button type="button" className="primary" onClick={() => onPractice(ids, first)}>
+            <Play size={16} fill="currentColor" />
+            开始练习
+          </button>
+        )}
+      </div>
+      <Catalog
+        levels={course.levels}
+        modes={modes}
+        kinds={written ? null : Object.values(KIND_LABEL)}
+        all={all}
+        list={list}
+        value={value}
+        change={(patch: Partial<Filter>) => update({ ...value, ...patch })}
+        placeholder="搜索题目、公式或笔记"
+        clear={() => update(emptyFilter)}
+        side
+        renderRows={(rows: Q[], offset: number) => (
+          <div className="questions">
+            {rows.map((q, i) => (
+              <QuestionRow
+                key={q.id}
+                q={q}
+                st={status.get(q.id) ?? 'new'}
+                starred={starred.has(q.id)}
+                onClick={() => onPractice(ids, offset + i)}
+              />
+            ))}
+          </div>
+        )}
+      />
     </div>
   );
 }
 
-function KnowledgePage({ course, onOpen }: { course: Course; onOpen: (id: string) => void }) {
-  const [query, setQuery] = useState('');
+function KnowledgePage({
+  course,
+  onOpen,
+  query,
+  setQuery,
+}: {
+  course: Course;
+  onOpen: (id: string) => void;
+  query: string;
+  setQuery: (q: string) => void;
+}) {
   const list = course.articles.filter(
     (a) => !query || `${a.title}${a.tags}${a.body}`.toLowerCase().includes(query.toLowerCase()),
   );
@@ -876,7 +687,7 @@ function KnowledgePage({ course, onOpen }: { course: Course; onOpen: (id: string
     <div className="narrow">
       <div className="pageTitle">
         <div>
-          <h1>知识库</h1>
+          <h1>{course.label} 知识库</h1>
           <p>共 {course.articles.length} 篇 · 先看基础，再刷题</p>
         </div>
         <label className="search">
@@ -898,10 +709,10 @@ function KnowledgePage({ course, onOpen }: { course: Course; onOpen: (id: string
           className="panel plan"
         >
           <span className="tile">
-            <Sparkles />
+            <BookOpen />
           </span>
           <span>
-            <b>速记一页（考前看这些）</b>
+            <b>考前速记</b>
             <small>{course.cheatDesc}</small>
           </span>
           <span className="planGo">
@@ -958,12 +769,14 @@ function ArticlePage({ course, id, onBack }: { course: Course; id: string; onBac
 }
 
 function ReviewPage({
+  toBank,
   state,
   course,
   status,
   starred,
   onPractice,
 }: {
+  toBank: () => void;
   state: State;
   course: Course;
   status: Map<string, Status>;
@@ -974,22 +787,11 @@ function ReviewPage({
   const pending = course.bank.filter((q) => status.get(q.id) === 'pending');
   const queue = [...wrong, ...pending];
   return (
-    <div className="narrow">
-      <ReviewSummary
-        subject={course.subject}
-        hist={timeline(state.attempts)}
-        bank={course.bank}
-        practice={(list: Q[]) =>
-          onPractice(
-            list.map((q) => q.id),
-            0,
-          )
-        }
-      />
+    <div className="narrow review-page">
       <div className="pageTitle">
         <div>
           <h1>错题本</h1>
-          <p>做错的题自动进来。看过解析做对记为「待独立完成」，之后不看解析独立做对才移出。</p>
+          <p>独立答对后自动移出</p>
         </div>
         {queue.length > 0 && (
           <button
@@ -1006,10 +808,19 @@ function ReviewPage({
           </button>
         )}
       </div>
+      <ReviewSummary
+        subject={course.subject}
+        hist={timeline(state.attempts)}
+        bank={course.bank}
+        practice={(list: Q[]) =>
+          onPractice(
+            list.map((q) => q.id),
+            0,
+          )
+        }
+      />
       {queue.length === 0 ? (
-        <section className="panel empty">
-          <p>错题本是空的，去地图继续刷。</p>
-        </section>
+        <ClearDesk go={toBank} />
       ) : (
         <section className="panel listbox">
           {wrong.length > 0 && (
@@ -1060,13 +871,6 @@ function ReviewPage({
   );
 }
 
-const THEMES: { id: ThemeId; label: string; icon: typeof Sun }[] = [
-  { id: 'clear', label: '清爽', icon: Sun },
-  { id: 'blocks', label: '积木', icon: Blocks },
-  { id: 'paper', label: '纸墨', icon: Book },
-  { id: 'night', label: '极光', icon: Moon },
-];
-
 function SettingsModal({
   course,
   shared,
@@ -1099,70 +903,13 @@ function SettingsModal({
     onError: () => setMessage('重置失败，再试一次。'),
   });
   return (
-    <Modal title="学习设置" close={onClose}>
-      <h3>学什么</h3>
-      <Tabs
-        items={['Python', '高数上', '高数下']}
-        value={course.label}
-        name="学什么"
-        change={(name: string) =>
-          onSubjectChange(name === '高数上' ? 'gaoshu' : name === '高数下' ? 'gaoshu2' : 'python')
-        }
-      />
-      <h3>界面主题</h3>
-      <div className="swatches">
-        {THEMES.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={shared.theme === id}
-            className={`theme-${id}${shared.theme === id ? ' chosen' : ''}`}
-            onClick={() => onPatch({ theme: id })}
-          >
-            <Icon />
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="prefmotion">
-        <div>
-          <h3>动态效果</h3>
-          <small>跟随系统的减少动态效果设置</small>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-label="动态效果"
-          aria-checked={shared.motion !== 'off'}
-          className="switch"
-          onClick={() => onPatch({ motion: shared.motion === 'off' ? 'auto' : 'off' })}
-        >
-          <span />
-        </button>
-      </div>
-      <h3>每日目标</h3>
-      <Tabs
-        items={['3 题', '5 题', '10 题', '15 题', '20 题']}
-        value={`${shared.goal} 题`}
-        name="每日目标"
-        change={(s: string) => onPatch({ goal: parseInt(s) })}
-      />
-      <p>Python、高数上、高数下共用计数，三门刷的题一起算。</p>
-      <h3>代码编辑器字号</h3>
-      <Tabs
-        items={['14', '15', '16', '18', '20']}
-        value={String(shared.font)}
-        name="代码编辑器字号"
-        change={(s: string) => onPatch({ font: Number(s) })}
-      />
-      <p>Python 编辑器使用这个字号。</p>
-      <ReadingPrefs />
-      <h3>复习安排</h3>
-      <p>
-        错题当天重练，参考解析后答对的题次日重做。独立答对后按 3、7、14、30 天回顾，每次最多 5 题。
-        独立答对才移出错题本。
-      </p>
-      <Backup subject={course.subject} />
+    <StudyPreferences
+      subject={course.subject}
+      settings={shared}
+      patch={onPatch}
+      onSubjectChange={onSubjectChange}
+      close={onClose}
+    >
       <div className="row actions">
         <button type="button" className="plain bad" onClick={() => setConfirmReset(true)}>
           重置
@@ -1198,6 +945,6 @@ function SettingsModal({
         <summary>题型来源</summary>
         <p>{course.about}</p>
       </details>
-    </Modal>
+    </StudyPreferences>
   );
 }

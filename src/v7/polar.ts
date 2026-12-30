@@ -48,35 +48,15 @@ const prompts: Record<string, string> = {
   'b6-7': '保持原集合内容和输出语句不变。尝试删除 3，如果不存在也要继续执行，应修改哪一行？',
   'b6-8': '只改变第一行第一列，保留下标赋值语句。应修改哪一行，才能让三行互相独立？',
   'b6-9': '输入一个整数，输出只能包含它的平方和末尾换行，哪一行不符合要求？',
-  'f9-have-had': '这个函数只处理 child、man 和直接加 s 的名词。哪一行生成了错误的复数？',
-  'f9-endwith': '传入字符串 "baby" 调用这个函数。哪一行会触发 AttributeError？',
+  'f9-have-had': '这个函数只处理 be、have 和直接加 s 的动词。哪一行生成了错误的第三人称单数？',
+  'f9-endwith': '传入字符串 "study" 调用这个函数。哪一行会触发 AttributeError？',
   'm9-find': "查找 x 首次出现的位置，找不到返回 -1。填写 s.____('x') 中的方法名。",
   'm9-index': "查找 x 首次出现的位置，找不到抛出 ValueError。填写 s.____('x') 中的方法名。",
   'm9-split': "用英文逗号从左向右拆分字符串，限切一次。填写 s.____(',', 1) 中的方法名。",
   'm9-isdigit': '填写 c.____() 的方法名。它对字符 2 和上标 ² 返回 True，对 Ⅲ 返回 False。',
 };
-// 知识点挂载核对（2026-12-28）：这 12 道题原来挂的文章没讲到它的考点，改挂到对的文章。
-const REMAP: Record<string, string> = {
-  'c-eval': 'type-eval',
-  'b6-1': 'branch',
-  'p-countdown': 'for-range',
-  'm6-2': 'while-break',
-  'q6-2': 'slice-adv',
-  'ice-p3': 'reverse',
-  'c-len-append': 'list-mutate',
-  'c-list-pop': 'list-mutate',
-  'c-list-extend': 'list-mutate',
-  'ice-q3': 'list-mutate',
-  'c9-insert': 'list-mutate',
-  'm9-insert': 'list-mutate',
-};
 export function refine(p: Problem): Problem {
-  const q = {
-    ...p,
-    patternId: REMAP[p.id] || p.patternId,
-    title: titles[p.id] || p.title,
-    prompt: prompts[p.id] || p.prompt,
-  };
+  const q = { ...p, title: titles[p.id] || p.title, prompt: prompts[p.id] || p.prompt };
   if (q.kind === 'choice' && q.id === 'c-io-int') q.options = ['123', '15', '抛出 TypeError', '12'];
   if (q.kind === 'choice' && q.id === 'c-args-scope') {
     q.prompt = '两次 print 的结果分别是什么？';
@@ -129,7 +109,7 @@ choice(
 );
 choice(
   3,
-  'index-traverse',
+  'list-methods',
   '末尾多了几个元素',
   'a = [0]\na.append([1, 2])\nprint(len(a), a[-1][0])',
   ['2 1', '3 1', '2 2', '3 2'],
@@ -354,7 +334,7 @@ challenge(
 );
 challenge(
   3,
-  'index-traverse',
+  'reverse',
   '镜像通行码',
   '输入一行只含英文字母和数字的非空通行码。先输出原串，再紧接着输出它的逆序，不加分隔符，保留大小写。',
   ['A7b', '00Q', '2468', 'z', 'Aa', '007'],

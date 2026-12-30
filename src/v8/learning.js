@@ -96,5 +96,6 @@ export function studyDay(subject) {
   return subject + '.minutes.' + todayKey();
 }
 export function lastViewed(subject, bank) {
-  return bank.find((x) => x.id === read(subject + '.last'));
+  const last = read(subject + '.last');
+  return last ? bank.find((x) => x.id === last) : undefined;
 }

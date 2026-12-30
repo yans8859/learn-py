@@ -1,17 +1,29 @@
-import { useState } from 'react';
-import { ArrowLeft, BookOpen, Check, ChevronRight, Eye, RotateCcw, Star } from 'lucide-react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { BookOpen, Check, ChevronRight, Eye, RotateCcw, Star, NotebookPen } from 'lucide-react';
 import { Paper, usePage, blankPage, hasInk } from '../v8/Paper';
 import { logAnswer } from '../v8/learning';
-import { FocusToggle, Reflection, HintSteps } from '../v8/Toolkit';
+import { QuestionNav } from '../atlas/QuestionNav';
+import { Reflection, HintSteps } from '../v8/Toolkit';
 import type { Course } from './course';
 import type { Q } from './data/types';
 import { STATUS_LABEL, type Status } from './store';
 import { Tex } from './Tex';
 
 const PASS = 8;
+
+export interface ScoreDraft {
+  revealed: boolean;
+  checked: boolean[];
+  submitted: number | null;
+  seenFirst: boolean;
+  hasLost: number[];
+}
+
 interface Props {
   course: Course;
   q: Q;
+  rows: { id: string; title: string; status: Status }[];
+  jump: (index: number) => void;
   index: number;
   total: number;
   isLast: boolean;
@@ -22,7 +34,9 @@ interface Props {
   onBack: () => void;
   onNext: () => void;
   onToggleStar: () => void;
-  onSaveNote: (note: string) => void;
+  noteEditor: ReactNode;
+  onEditNote: () => void;
+  scoring: Map<number, ScoreDraft>;
   onOpenArticle: () => void;
   onPractice: (ids: string[]) => void;
   onRecord: (correct: boolean, answer: string, viewedSolution: boolean) => void;
@@ -35,14 +49,20 @@ export function BigPractice(p: Props) {
     'paper:' + subject + ':' + q.id,
     'penguin.big.' + subject + '.' + q.id,
   );
-  const [hasLost, setLost] = useState<number[]>([]);
+  const saved = p.scoring.get(p.index);
+  const [hasLost, setLost] = useState<number[]>(saved?.hasLost ?? []);
   const [mist, setMist] = useState(false);
-  const [revealed, setRevealed] = useState(false);
-  const [checked, setChecked] = useState<boolean[]>(() => (q.steps ?? []).map(() => false));
-  const [submitted, setSubmitted] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState(saved?.revealed ?? false);
+  const [checked, setChecked] = useState<boolean[]>(
+    () => saved?.checked ?? (q.steps ?? []).map(() => false),
+  );
+  const [submitted, setSubmitted] = useState<number | null>(saved?.submitted ?? null);
   // 没写就看解析、或看完解析重做：这次做对只算待独立完成（与错题本规则一致）
-  const [seenFirst, setSeenFirst] = useState(false);
-  const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  const [seenFirst, setSeenFirst] = useState(saved?.seenFirst ?? false);
+  // 在同一份题单里切换时，保留自评进度和已查看解析的标记。
+  useLayoutEffect(() => {
+    p.scoring.set(p.index, { revealed, checked, submitted, seenFirst, hasLost });
+  }, [p.index, p.scoring, revealed, checked, submitted, seenFirst, hasLost]);
   const steps = q.steps ?? [];
   const score = steps.reduce((s, st, i) => s + (checked[i] ? st.points : 0), 0);
   const hasWork = hasInk(draft);
@@ -71,18 +91,17 @@ export function BigPractice(p: Props) {
     window.scrollTo(0, 0);
   }
   return (
-    <div className={'narrow pb-24 ' + (revealed ? 'v-side' : '')}>
-      <div className="toolbar">
-        <button type="button" className="back" onClick={p.onBack}>
-          <ArrowLeft /> 返回
+    <div className={'narrow pb-24 math-big ' + (revealed ? 'v-side' : '')}>
+      <QuestionNav course={p.course.label} back={p.onBack} rows={p.rows} jump={p.jump} at={p.index}>
+        <button
+          type="button"
+          className={'icon' + (p.note ? ' marked' : '')}
+          aria-label="题目笔记"
+          title="题目笔记"
+          onClick={p.onEditNote}
+        >
+          <NotebookPen />
         </button>
-        <FocusToggle />
-        <span className="position">
-          <b>{p.index + 1}</b> / {p.total}
-          <span className="bar">
-            <i style={{ width: `${((p.index + (submitted !== null ? 1 : 0)) / p.total) * 100}%` }} />
-          </span>
-        </span>
         <button
           type="button"
           aria-label={p.starred ? '取消收藏' : '收藏'}
@@ -92,42 +111,38 @@ export function BigPractice(p: Props) {
         >
           <Star fill={p.starred ? 'currentColor' : 'none'} />
         </button>
-      </div>
+      </QuestionNav>
 
-      <section className="panel statement">
+      <section className="panel statement big-prompt">
         <div className="qmeta">
-          <span>第 {q.lv} 关 · 整道大题 · 满分 10 分</span>
+          <span>第 {q.lv} 关 · 10 分</span>
           <em>{q.src}</em>
         </div>
         <h1>{q.title}</h1>
-        <div className="mb-1 flex items-center gap-2 text-xs">
-          <span
-            className={`rounded-full px-2 py-0.5 ${
-              p.status === 'done'
-                ? 'bg-[var(--good)]/20 text-[var(--good)]'
-                : p.status === 'wrong'
-                  ? 'bg-[var(--bad)]/20 text-[var(--bad)]'
-                  : p.status === 'pending'
-                    ? 'bg-[var(--gold)]/20 text-[var(--gold)]'
-                    : 'bg-[var(--surface2)] text-[var(--dim)]'
-            }`}
-          >
-            {STATUS_LABEL[p.status]}
-          </span>
-          {seenFirst && submitted === null && (
-            <span className="text-[var(--gold)]">已看解析 · 做对算待独立完成</span>
-          )}
-        </div>
+        {(p.status !== 'new' || seenFirst) && (
+          <div className="mb-1 flex items-center gap-2 text-xs">
+            <span
+              className={`rounded-full px-2 py-0.5 ${
+                p.status === 'done'
+                  ? 'bg-[var(--good)]/20 text-[var(--good)]'
+                  : p.status === 'wrong'
+                    ? 'bg-[var(--bad)]/20 text-[var(--bad)]'
+                    : p.status === 'pending'
+                      ? 'bg-[var(--gold)]/20 text-[var(--gold)]'
+                      : 'bg-[var(--surface2)] text-[var(--dim)]'
+              }`}
+            >
+              {STATUS_LABEL[p.status]}
+            </span>
+            {seenFirst && submitted === null && (
+              <span className="text-[var(--gold)]">已看解析 · 做对算待独立完成</span>
+            )}
+          </div>
+        )}
         <div className="overflow-x-auto leading-relaxed" style={{ fontSize: 'var(--gs-font, 15px)' }}>
           <Tex text={q.stem} />
         </div>
-        <p className="big-how">
-          在下面把整道题完整写出来（手写或打字），写完点「对照解析」，
-          按分步标准解答逐项勾选自己拿到的得分点自评。{PASS} 分以上算过， 半对和不会进错题本。
-        </p>
-      </section>
-
-      <section className="panel statement big-work">
+        <p className="big-how">写出解题过程，完成后按步骤自评。{PASS} 分及以上通过。</p>
         {!revealed && (
           <HintSteps
             q={q}
@@ -138,9 +153,13 @@ export function BigPractice(p: Props) {
             }}
           />
         )}
+        {p.noteEditor}
+      </section>
+
+      <section className="panel statement big-work">
         {revealed && <h2>我的作答</h2>}
         <Paper page={draft} update={setDraft} locked={revealed} stem={q.stem} />
-        {revealed && !submitted && !hasWork && <small>本次未作答，记为参考解析。</small>}
+        {revealed && submitted === null && !hasWork && <small>本次未作答，记为参考解析。</small>}
       </section>
 
       {revealed && (
@@ -218,40 +237,11 @@ export function BigPractice(p: Props) {
           />
         </section>
       )}
-      <section className="panel statement big-note">
-        {noteDraft === null ? (
-          <button type="button" onClick={() => setNoteDraft(p.note)} className="text-xs text-[var(--dim)]">
-            {p.note ? `笔记：${p.note}` : '＋ 写笔记'}
-          </button>
-        ) : (
-          <div className="flex gap-2">
-            <input
-              aria-label="笔记"
-              value={noteDraft}
-              maxLength={2000}
-              onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="记一句自己的提醒"
-              className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface2)] px-2.5 py-1.5 text-sm outline-none focus:border-[var(--accent)]"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                p.onSaveNote(noteDraft);
-                setNoteDraft(null);
-              }}
-              className="primary shrink-0 px-3"
-            >
-              保存
-            </button>
-          </div>
-        )}
-      </section>
-
-      <div className="fixed inset-x-0 bottom-0 z-20 pb-safe">
+      <div className="fixed inset-x-0 bottom-0 z-20 pb-safe big-actions">
         <div className="wrap flex gap-2 pb-3">
           {!revealed ? (
             <button type="button" disabled={!draft} onClick={reveal} className="primary flex-1">
-              <Eye size={16} /> {hasWork ? '写完了，对照解析自评' : '直接看解析（做对算待独立完成）'}
+              <Eye size={16} /> {hasWork ? '写完了，对照解析自评' : '直接看解析（记为参考）'}
             </button>
           ) : submitted === null ? (
             <button type="button" onClick={submitScore} className="primary flex-1">
