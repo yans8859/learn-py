@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import { bank, byId, typeOf, submission, version, grade, shuffle, named } from './bank';
 import { useApp, Top, Modal, StarButton, Tabs, pad } from './shared';
-import { seed, record, newExam, finish } from './store';
+import { seed, record, newExam, finish, examScore, EXAM_CATS } from './store';
 import { examples } from './lab';
 import { Editor, Snippet } from './editor';
 import { celebrate } from './Aurora';
@@ -243,6 +243,7 @@ export function Practice({ id, exam = false, lab = false }) {
       <div className="qmeta">
         <span>第 {pad(q.level)} 关</span>
         <em>{typeOf(q)}题</em>
+        {exam && db.exam?.cats?.[q.id] && <em>{db.exam.cats[q.id]}</em>}
         {q.optional && <em>选做</em>}
         {q.strictJudge && <em>严格判题</em>}
         {rnd > 0 && q.variant && <em>换题练习</em>}
@@ -1117,7 +1118,7 @@ function Results({ result: r, blind, assisted, jump, again, againLabel }) {
 }
 export function ExamStart() {
   const { go, db, patch } = useApp(),
-    [duration, set] = useState(20);
+    [duration, set] = useState(60);
   function start() {
     const drafts = Object.fromEntries(Object.entries(db.drafts).filter(([k]) => !k.endsWith(':exam')));
     patch({ exam: newExam(duration), drafts });
@@ -1129,16 +1130,11 @@ export function ExamStart() {
       <ExamHeader label="Python" />
       <div className="exam-plans python-plan">
         <ExamPlan
-          title="综合卷 · 10 题"
+          title="期末结构卷 · 30 题"
           minutes={db.exam?.duration || duration}
-          parts={[
-            ['选择', 5, 10],
-            ['找错', 2, 10],
-            ['填空', 1, 10],
-            ['编程', 2, 10],
-          ]}
+          parts={[['单选', 25, 2], ...EXAM_CATS.map((cat) => ['编程 · ' + cat, 1, 10])]}
         >
-          <p>编程题需通过全部测试。考试期间关闭提示和讲解。</p>
+          <p>25 道单选 + 5 道编程，编程五类各一道，需通过全部测试。考试期间关闭提示和讲解。</p>
         </ExamPlan>
         <section className="panel exam-settings">
           <h2>考试时长</h2>
@@ -1150,7 +1146,7 @@ export function ExamStart() {
             <>
               <Tabs
                 name="考试时长"
-                items={['10 分钟', '20 分钟', '30 分钟', '45 分钟']}
+                items={['30 分钟', '45 分钟', '60 分钟', '90 分钟']}
                 value={duration + ' 分钟'}
                 change={(s) => set(parseInt(s))}
               />
@@ -1165,7 +1161,7 @@ export function ExamStart() {
       </div>
       {db.report && (
         <button className="panel last-report" onClick={() => go('result')}>
-          上次成绩 {10 * db.report.results.filter((x) => x.ok).length} 分 · 查看报告 <ChevronRight />
+          上次成绩 {examScore(db.report.results)} 分 · 查看报告 <ChevronRight />
         </button>
       )}
     </div>
@@ -1185,7 +1181,7 @@ function ExamNav() {
         <ChevronLeft />
         上一题
       </button>
-      {e.at < 9 ? (
+      {e.at < e.ids.length - 1 ? (
         <button className="primary" onClick={() => patch({ exam: { ...e, at: e.at + 1 } })}>
           下一题
           <ArrowRight />
@@ -1203,7 +1199,10 @@ function EndConfirm({ close }) {
   const { db, update, go } = useApp();
   return (
     <Modal close={close} title="确认交卷">
-      <p>已提交 {Object.keys(db.exam.answers).length} / 10 题。未提交的题按 0 分计算。</p>
+      <p>
+        已提交 {Object.keys(db.exam.answers).length} / {db.exam.ids.length} 题。未提交的题按 0
+        分计算。
+      </p>
       <div className="flex">
         <button className="secondary" onClick={close}>
           继续答题
@@ -1272,7 +1271,7 @@ export function Exam() {
 export function Report() {
   const { db, open, go } = useApp(),
     r = db.report.results,
-    score = r.filter((x) => x.ok).length * 10;
+    score = examScore(r);
   return (
     <div className="narrow">
       <Top />
@@ -1284,8 +1283,10 @@ export function Report() {
           {score} 分 <small> / 100</small>
         </h1>
         <p>
-          共答对 {score / 10} 题，未提交 {r.filter((x) => !x.answered).length}{' '}
-          题。点开每道题可看答案和解析。
+          {r.length === 30
+            ? `单选对 ${r.slice(0, 25).filter((x) => x.ok).length} / 25，编程对 ${r.slice(25).filter((x) => x.ok).length} / 5，`
+            : `共答对 ${r.filter((x) => x.ok).length} 题，`}
+          未提交 {r.filter((x) => !x.answered).length} 题。点开每道题可看答案和解析。
         </p>
         {r.map((x, i) => {
           const p = byId[x.id];
@@ -1294,6 +1295,7 @@ export function Report() {
               <summary>
                 {x.ok ? <CheckCircle2 className="ok" /> : <CircleX className="bad" />}
                 {i + 1}. {p.title}
+                {db.report.cats?.[p.id] ? ' · ' + db.report.cats[p.id] : ''}
                 <ChevronDown />
               </summary>
               <p>{p.prompt}</p>

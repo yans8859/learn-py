@@ -56,37 +56,85 @@ export function record(db, p, ok, help = false, date = Date.now()) {
 export const isDone = (h) => !!(h?.ok && !h.help);
 export const redo = (h) => !!h && !isDone(h);
 export const seed = () => 1 + Math.floor(Math.random() * 99999);
+// 期末结构卷：25 单选 + 5 编程（五类各一）。编程按考点分池，
+// 池大小 基础11/选择7/循环11/函数7/组合26；try/file/判题系统题不入池。
+export const EXAM_CATS = ['基础数据类型', '选择', '循环', '函数', '组合数据类型'];
+const CAT_PATTERNS = {
+  基础数据类型: ['io-basics', 'digit-extract', 'reverse', 'filter-chars'],
+  选择: ['branch', 'max-min', 'flag', 'prime'],
+  循环: ['for-range', 'input-until-zero', 'while-break', 'count', 'split-int', 'factorial', 'fibonacci'],
+  函数: ['function', 'func-adv', 'recursion', 'sort-key-lambda'],
+  组合数据类型: [
+    'char-count',
+    'dict-count',
+    'matrix',
+    'map-filter',
+    'comprehension',
+    'builtins',
+    'slice-adv',
+    'fstring-format',
+    'set-ops',
+    'str-methods',
+    'dict-adv',
+    'enumerate-zip',
+    'matrix-comp',
+  ],
+};
+export function examCatOf(p) {
+  if (p.id === 'p-builtins-stats') return '函数'; // 内置函数统计归函数类
+  for (const cat of EXAM_CATS) if (CAT_PATTERNS[cat].includes(p.patternId)) return cat;
+  return null;
+}
 export function newExam(duration) {
-  const choices = (kind, n) =>
-    shuffle(
-      bank.filter((p) => !p.optional && typeOf(p) === kind),
+  // 单选：只抽必做选择题，按关卡分层轮抽、同考点最多 2 道。
+  const pool = bank.filter((p) => !p.optional && typeOf(p) === '选择');
+  const byLevel = new Map();
+  for (const p of pool) {
+    if (!byLevel.has(p.level)) byLevel.set(p.level, []);
+    byLevel.get(p.level).push(p);
+  }
+  for (const [lv, list] of byLevel) byLevel.set(lv, shuffle(list, seed()));
+  const picked = [],
+    patternCount = {};
+  let progressed = true;
+  while (picked.length < 25 && progressed) {
+    progressed = false;
+    for (const lv of [...byLevel.keys()].sort((a, b) => a - b)) {
+      if (picked.length >= 25) break;
+      const list = byLevel.get(lv);
+      const idx = list.findIndex((p) => (patternCount[p.patternId] || 0) < 2);
+      if (idx < 0) continue;
+      const [p] = list.splice(idx, 1);
+      picked.push(p);
+      patternCount[p.patternId] = (patternCount[p.patternId] || 0) + 1;
+      progressed = true;
+    }
+  }
+  const cats = {};
+  const programIds = EXAM_CATS.map((cat) => {
+    const options = shuffle(
+      bank.filter((p) => !p.optional && p.kind === 'program' && examCatOf(p) === cat),
       seed(),
-    )
-      .slice(0, n)
-      .map((p) => p.id);
+    );
+    cats[options[0].id] = cat;
+    return options[0].id;
+  });
   return {
-    ids: [
-      ...choices('选择', 5),
-      ...choices('找错', 2),
-      ...choices('填空', 1),
-      ...shuffle(
-        bank.filter((p) => !p.optional && p.kind === 'program' && p.level <= 6),
-        seed(),
-      )
-        .slice(0, 1)
-        .map((p) => p.id),
-      ...shuffle(
-        bank.filter((p) => p.strictJudge),
-        seed(),
-      )
-        .slice(0, 1)
-        .map((p) => p.id),
-    ],
+    ids: [...picked.map((p) => p.id), ...programIds],
+    cats,
     answers: {},
     duration,
     until: Date.now() + 60000 * duration,
     at: 0,
   };
+}
+export function examScore(results) {
+  if (results.length === 30)
+    return (
+      results.slice(0, 25).filter((x) => x.ok).length * 2 +
+      results.slice(25).filter((x) => x.ok).length * 10
+    );
+  return results.filter((x) => x.ok).length * 10; // 旧版 10 题卷
 }
 export function finish(db) {
   const exam = db.exam;
@@ -98,7 +146,11 @@ export function finish(db) {
     d = record(d, byId[id], ok);
     return { id, ok, answered: !!a, text: a?.text || '' };
   });
-  return { ...d, exam: null, report: { results, date: Date.now(), duration: exam.duration } };
+  return {
+    ...d,
+    exam: null,
+    report: { results, cats: exam.cats || {}, date: Date.now(), duration: exam.duration },
+  };
 }
 function string(v, max = 50000) {
   return typeof v === 'string' ? v.slice(0, max) : '';
@@ -178,15 +230,26 @@ export function restore(text) {
   if (
     e &&
     Array.isArray(e.ids) &&
-    e.ids.length === 10 &&
-    new Set(e.ids).size === 10 &&
+    [10, 30].includes(e.ids.length) &&
+    new Set(e.ids).size === e.ids.length &&
     e.ids.every(valid) &&
     Number.isFinite(e.until) &&
     Number.isInteger(e.at) &&
     e.at >= 0 &&
-    e.at < 10
+    e.at < e.ids.length
   ) {
-    d.exam = { ids: e.ids, until: e.until, duration: Number(e.duration) || 20, at: e.at, answers: {} };
+    d.exam = {
+      ids: e.ids,
+      cats: plain(e.cats)
+        ? Object.fromEntries(
+            Object.entries(e.cats).filter(([k, v]) => valid(k) && EXAM_CATS.includes(v)),
+          )
+        : {},
+      until: e.until,
+      duration: Number(e.duration) || 60,
+      at: e.at,
+      answers: {},
+    };
     for (const id of e.ids)
       if (e.answers?.[id]) {
         const a = e.answers[id];
@@ -199,12 +262,17 @@ export function restore(text) {
   }
   if (
     Array.isArray(src.report?.results) &&
-    src.report.results.length === 10 &&
+    [10, 30].includes(src.report.results.length) &&
     src.report.results.every((r) => valid(r.id))
   ) {
     d.report = {
       date: Number(src.report.date) || Date.now(),
-      duration: Number(src.report.duration) || 20,
+      duration: Number(src.report.duration) || 60,
+      cats: plain(src.report.cats)
+        ? Object.fromEntries(
+            Object.entries(src.report.cats).filter(([k, v]) => valid(k) && EXAM_CATS.includes(v)),
+          )
+        : {},
       results: src.report.results.map((r) => ({
         id: r.id,
         ok: !!r.ok,
