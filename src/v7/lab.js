@@ -1,4 +1,5 @@
 export const examples = [
+  ['循环求和', '', 's = 0\nfor i in range(1, 4):\n    s += i\nprint(s)'],
   ['读一行名字', 'Python', 'name = input()\nprint(f"你好，{name}！")'],
   [
     '分类与判断',

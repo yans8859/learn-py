@@ -1,4 +1,5 @@
-import { useRef } from 'react';
+import { useSky } from '../starlight/Context';
+import { PenguinMark } from '../starlight/Marks';
 import {
   BookOpen,
   Compass,
@@ -6,14 +7,13 @@ import {
   NotebookTabs,
   SquareTerminal,
   PenLine,
-  Timer,
+  Clock3,
+  Search,
   Moon,
   Sun,
   Settings,
 } from 'lucide-react';
-import { Bird } from '../v7/Art';
 import { labels } from '../v8/learning';
-import { read, write } from '../v8/storage';
 
 const common = [
   ['home', '学习地图', Compass],
@@ -25,16 +25,9 @@ const common = [
 export function Header(props) {
   const { subject, current, navigate, review, exam, running, theme, setTheme, settings, children } =
     props;
-  const dayTheme = useRef(read('lastDayTheme', 'clear'));
-  const night = theme === 'night';
+  const { dark: night, patch } = useSky();
   function changeLight() {
-    if (night) {
-      setTheme(['clear', 'paper', 'blocks'].includes(dayTheme.current) ? dayTheme.current : 'clear');
-    } else {
-      dayTheme.current = theme;
-      write('lastDayTheme', theme);
-      setTheme('night');
-    }
+    patch({ light: night ? 'day' : 'night' });
   }
   if (props.immersive) return children;
   const entries = [
@@ -64,7 +57,7 @@ export function Header(props) {
             onClick={() => navigate('home')}
             aria-label="企鹅刷题，返回学习地图"
           >
-            <Bird />
+            <PenguinMark />
             企鹅刷题
           </button>
           <nav aria-label="主导航">{links}</nav>
@@ -75,12 +68,20 @@ export function Header(props) {
               onClick={exam}
               aria-current={current === 'exam' ? 'page' : undefined}
             >
-              <Timer aria-hidden="true" />
+              <Clock3 aria-hidden="true" />
               <span>{running ? '续考' : '模拟考'}</span>
             </button>
             <button
+              className="icon p-search"
+              aria-label="搜索题目或知识点"
+              aria-keyshortcuts="Control+k Meta+k"
+              onClick={() => window.dispatchEvent(new Event('open-search'))}
+            >
+              <Search />
+            </button>
+            <button
               type="button"
-              className="icon"
+              className="icon p-light"
               onClick={changeLight}
               aria-label={toggleLabel}
               title={toggleLabel}

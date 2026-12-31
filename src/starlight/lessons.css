@@ -1,0 +1,905 @@
+/* One typographic rhythm across both practice engines. */
+:root.starlight .p-numbers .a-goal b {
+  display: block;
+  order: 0;
+  margin: 0;
+}
+:root.starlight .p-numbers .a-goal span {
+  order: 1;
+}
+:root.starlight .p-trail .a-between {
+  padding: 0;
+}
+:root.starlight .p-home :is(.a-pin, .p-quick button):after,
+:root.starlight .p-home .p-quick button:before {
+  display: none;
+}
+:root.starlight .p-home .a-stop-name small {
+  font-weight: 400;
+  font-size: 13px;
+}
+:root.starlight .p-home .p-today {
+  display: block;
+}
+:root.starlight .p-home .p-numbers {
+  align-items: start;
+}
+:root.starlight .p-home .p-numbers > *,
+:root.starlight .p-home .p-numbers .a-goal {
+  padding: 0;
+  gap: 4px;
+}
+:root.starlight .p-home .p-numbers .a-goal b {
+  gap: 0;
+}
+:root.starlight .p-home .p-numbers .a-goal small {
+  display: inline;
+}
+:root.starlight .p-home .p-numbers .a-goal span {
+  font-size: 14px;
+}
+:root.starlight .topbar .tools button.examtop {
+  border: none;
+}
+:root.starlight nav.mobile button:first-child[aria-current] svg :is(path, polygon) {
+  stroke: var(--bg);
+  fill: var(--bg);
+}
+:root.starlight .p-home .p-quick .p-fold {
+  filter: drop-shadow(0 1px 1.3px #16295433);
+}
+:root.starlight .p-hero .p-land .p-bird {
+  filter: drop-shadow(1px 2px 1px #091e4933);
+}
+:root.starlight .p-home .p-hero button.primary {
+  box-shadow:
+    0 2px 0 #132d86,
+    0 5px 7px #09277929;
+}
+:root.starlight[data-theme='paper'] .p-home .p-hero button.primary,
+:root.starlight[data-theme='blocks'] .p-home .p-hero button.primary {
+  box-shadow: 0 3px 4px #39242024;
+}
+@media (max-width: 355px) {
+  :root.starlight .p-hero h1 {
+    font-size: 19.4px;
+  }
+}
+.starlight {
+  --code: #152441;
+  --kw: #4429bf;
+  --fn: #1344b7;
+  --str: #08715f;
+  --num: #1455df;
+  --comment: #586985;
+  --op: #2e3c52;
+  --selection: #bad4fc;
+}
+.starlight[data-theme='night'] {
+  --code: #e6f1ff;
+  --kw: #c9aaff;
+  --fn: #73d8ff;
+  --str: #93e8bb;
+  --num: #ffbd85;
+  --comment: #95a8bd;
+  --op: #8adaff;
+  --selection: #385982;
+}
+:root.starlight :is(.quiz, .coding, .math-quiz, .study-board, .gaoshu-root) .statement.panel {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 12px 0 18px;
+  min-width: 0;
+  border-radius: 0;
+}
+:root.starlight .study-head {
+  border: none;
+  color: var(--ink);
+  margin: 0 0 10px;
+  position: relative;
+  padding: 4px 0 11px;
+  min-height: 62px;
+}
+:root.starlight .study-head:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  border-radius: 5px;
+  background: linear-gradient(to right, var(--blue) var(--progress), var(--track) var(--progress));
+}
+:root.starlight .study-head :is(.icon, .back, .position) {
+  background: none;
+  border: none;
+  padding: 0;
+  min-width: 39px;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 15px;
+}
+:root.starlight .study-head .position {
+  font-size: 16px;
+  gap: 5px;
+  padding: 0 5px;
+}
+:root.starlight .study-head .position .bar {
+  display: none;
+}
+:root.starlight .study-head :is(.icon, .back, .position) svg {
+  height: 21px;
+  width: 21px;
+}
+:root.starlight .study-head .icon:is(.marked, .gold) {
+  color: var(--gold);
+}
+:root.starlight .study-head .row {
+  gap: 3px;
+}
+:root.starlight .statement .qmeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 12px;
+  gap: 12px;
+}
+:root.starlight .statement .qmeta :is(span, em) {
+  background: none;
+  font-size: 14px;
+  line-height: 1.35;
+  padding: 0;
+  border: none;
+  font-style: normal;
+  color: var(--muted);
+}
+:root.starlight .statement .qmeta span:first-child {
+  color: var(--blue);
+  font-weight: 550;
+}
+:root.starlight .statement .qmeta em {
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+  border-radius: 0;
+}
+:root.starlight .statement h1 {
+  font-size: clamp(22px, 6vw, 26px);
+  color: var(--ink);
+  line-height: 1.38;
+  margin: 0 0 12px;
+}
+:root.starlight .statement :is(.prompt, .overflow-x-auto.leading-relaxed) {
+  font-size: var(--v-question) !important;
+  line-height: 1.74;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+:root.starlight .options {
+  gap: 0;
+  display: flex;
+  flex-direction: column;
+  border-block: 1px solid var(--line);
+  margin-top: 17px;
+}
+:root.starlight .options button.opt {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 100%;
+  min-height: 56px;
+  padding: 11px 6px;
+  color: var(--ink);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  text-align: left;
+  background: none;
+  position: relative;
+  font-size: clamp(16px, calc(var(--v-question) - 1px), 22px);
+  font-weight: 450;
+  line-height: 1.64;
+  overflow-wrap: anywhere;
+}
+:root.starlight .options button.opt + .opt {
+  border-top: 1px solid var(--line);
+}
+:root.starlight .options .opt span:not(.katex *) {
+  min-width: 0;
+  max-width: 100%;
+}
+:root.starlight .options button.opt strong {
+  border: 1.35px solid currentColor;
+  color: var(--ink);
+  background: transparent;
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  font-size: 16px;
+  font-weight: 480;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 29px;
+}
+:root.starlight .options .opt > svg {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+:root.starlight .options .opt.selected {
+  box-shadow: inset 0 0 0 1px var(--soft);
+  background: var(--soft);
+  border-radius: 6px;
+}
+:root.starlight .options .opt.selected strong {
+  background: var(--action);
+  color: white;
+  border-color: var(--action);
+}
+:root.starlight .options .opt.selected svg {
+  color: var(--blue);
+  stroke-width: 2.5;
+}
+:root.starlight .options .opt.right {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+:root.starlight .options .opt.wrong {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+:root.starlight .options button.opt:is(.right, .wrong) strong {
+  color: inherit;
+}
+:root.starlight .options .opt:disabled {
+  opacity: 1;
+}
+:root.starlight .p-assist {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+:root.starlight .p-assist .v-hints {
+  margin: 0;
+  flex: auto;
+  min-width: 0;
+}
+:root.starlight .p-assist:has(.v-tips) .p-reader {
+  display: none;
+}
+:root.starlight .p-assist .soft {
+  min-height: 44px;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  padding: 0 4px;
+}
+:root.starlight .p-assist .soft svg {
+  height: 20px;
+  width: 20px;
+  color: var(--ink);
+}
+:root.starlight .feedback {
+  border: none;
+  box-shadow: none;
+  border-radius: 9px;
+  padding: 14px 16px;
+  line-height: 1.8;
+}
+:root.starlight .feedback.pass {
+  background: var(--ok-bg);
+}
+:root.starlight .feedback.fail {
+  background: var(--bad-bg);
+}
+:root.starlight .choiceBar {
+  box-shadow: none;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+  gap: 9px;
+}
+:root.starlight .choiceBar :is(.hintbtn, .skip) {
+  padding: 0 5px;
+  border: none;
+  background: none;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--ink);
+}
+:root.starlight .choiceBar .primary {
+  min-height: 44px;
+  border-radius: 7px;
+  font-size: 16px;
+}
+:root.starlight .choiceBar :is(.hintbtn, .skip) svg {
+  width: 19px;
+  height: 19px;
+}
+:root.starlight .snippet,
+:root.starlight .workspace .ide {
+  background: var(--tint);
+  color: var(--code);
+  border: none;
+  box-shadow: none;
+  overflow: hidden;
+  max-width: 100%;
+  border-radius: 9px;
+}
+:root.starlight .snippet {
+  padding: 0;
+  display: block;
+  margin: 17px 0;
+}
+.p-code-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 14px;
+  height: 42px;
+  padding: 0 14px;
+}
+:root.starlight .snippet button {
+  top: 0;
+  right: 0;
+  color: var(--ink);
+  background: none;
+  width: 44px;
+  height: 44px;
+}
+:root.starlight .snippet pre {
+  margin: 0;
+  overflow: auto;
+  padding: 4px 13px 15px 0;
+  background: none;
+  color: var(--code);
+  font-size: clamp(15px, calc(var(--v-question) - 2px), 20px);
+  line-height: 1.75;
+}
+:root.starlight .snippet .ln {
+  color: var(--comment);
+  font-size: 0.89em;
+  border-right: 1px solid var(--line);
+  min-width: 40px;
+  margin-right: 12px;
+  padding: 0 10px;
+}
+:root.starlight .workspace .ide :is(.idebar, footer, .symbolbar) {
+  background: none;
+  border-color: var(--line);
+  color: var(--muted);
+}
+:root.starlight .workspace .ide :is(.idebar, .symbolbar) button {
+  color: var(--ink);
+  background: none;
+  border: 0;
+  min-height: 39px;
+}
+:root.starlight .workspace .ide .idebar > span {
+  color: var(--blue);
+}
+:root.starlight .workspace .ide .codehost {
+  background: none;
+}
+:root.starlight .workspace .cm-editor {
+  color: var(--code);
+}
+:root.starlight .workspace .cm-editor .cm-gutters {
+  border-right: 1px solid var(--line);
+}
+:root.starlight .workspace:not(.focusMode) .cm-editor .cm-scroller {
+  min-height: clamp(155px, 24dvh, 255px);
+}
+:root.starlight .workspace .ide .symbolbar {
+  background: var(--bg);
+  padding: 0;
+  gap: 1px;
+  overflow-x: auto;
+}
+:root.starlight .workspace .ide .symbolbar button {
+  min-width: 40px;
+}
+:root.starlight .workspace .ide footer {
+  font-size: 12px;
+  padding: 6px 12px;
+}
+:root.starlight .workspace .ide .resetline {
+  color: var(--ink);
+  background: var(--soft);
+}
+:root.starlight .workspace .ide .resetline button {
+  color: var(--blue);
+}
+:root.starlight .workspace .resultBox .replay > small {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+:root.starlight .workspace .resultBox .replay .traceLine pre {
+  color: #f5f8ff;
+  background: transparent;
+  overflow-x: auto;
+  white-space: pre;
+  border-radius: 0;
+}
+:root.starlight .workspace .resultBox pre {
+  font-size: 16px;
+  background: var(--tint);
+  color: var(--ink);
+  border-radius: 8px;
+}
+:root.starlight .workspace .resultBox {
+  box-shadow: none;
+  border: none;
+  padding-inline: 0;
+  background: none;
+}
+:root.starlight .workspace .runbar button {
+  min-height: 44px;
+}
+:root.starlight .lab .v-drill {
+  padding: 11px 0;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+  border-radius: 0;
+}
+.p-lab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+:root.starlight .p-lab-head h2 {
+  font-size: 21px;
+}
+:root.starlight .p-lab-head p {
+  font-size: 14px;
+  margin: 4px 0;
+  color: var(--muted);
+}
+:root.starlight .p-lab-head .p-reader {
+  width: 32%;
+  max-width: 150px;
+}
+:root.starlight .lab .freeLab .stdin textarea {
+  min-height: 44px;
+  height: 48px;
+}
+:root.starlight .workspace .ide .cm-activeLine {
+  background: color-mix(in srgb, var(--blue) 4%, transparent);
+}
+@media (max-width: 800px) {
+  :root.starlight .study-head {
+    margin-top: 0;
+    top: 0;
+    padding: 5px 0 12px;
+    min-height: 60px;
+  }
+  :root.starlight .study-head .back {
+    justify-content: flex-start;
+  }
+  :root.starlight .study-head .back span {
+    display: none;
+  }
+  :root.starlight .study-head .position {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 2px;
+    gap: 6px;
+    font-weight: 450;
+    color: var(--ink);
+  }
+  :root.starlight .study-head .position b {
+    font-weight: 500;
+  }
+  :root.starlight .study-head .row {
+    width: 100%;
+    justify-content: flex-end;
+    position: static;
+  }
+  :root.starlight .study-head .row .icon:first-of-type {
+    margin-right: auto;
+  }
+  :root.starlight .study-head .row .icon[aria-label*='专注'] {
+    order: -1;
+    margin-right: auto;
+    color: var(--muted);
+  }
+  :root.starlight .study-head .row .icon[aria-label*='专注'] svg {
+    width: 18px;
+    height: 18px;
+  }
+  :root.starlight .p-assist .p-reader {
+    width: 104px;
+  }
+  :root.starlight .statement .options .opt {
+    font-size: clamp(16px, calc(var(--v-question) - 1px), 22px);
+  }
+  :root.starlight .p-lab-head .p-reader {
+    width: 29%;
+  }
+  :root.starlight .choiceBar {
+    padding-top: 10px;
+  }
+}
+@media (max-width: 355px) {
+  :root.starlight .study-head :is(.icon, .back, .position) {
+    min-width: 34px;
+    font-size: 14px;
+  }
+  :root.starlight .study-head .row {
+    gap: 0;
+  }
+  :root.starlight .study-head .position {
+    gap: 4px;
+  }
+  :root.starlight .options button.opt {
+    gap: 12px;
+  }
+  :root.starlight .choiceBar :is(.hintbtn, .skip) {
+    font-size: 14px;
+    padding: 0 2px;
+  }
+}
+
+.p-formula-line {
+  display: block;
+  padding: 3px 0;
+  font-size: 1.14em;
+  line-height: 1.6;
+  max-width: 100%;
+}
+
+:root.starlight .options button.opt.selected:not(.wrong, .right)::after {
+  display: none;
+}
+:root.starlight nav.mobile button:first-child[aria-current] svg circle {
+  fill: transparent;
+}
+:root.starlight nav.mobile button:first-child[aria-current] svg {
+  color: var(--bg);
+  background: var(--blue);
+  border-radius: 50%;
+}
+:root.starlight nav.mobile button:first-child[aria-current] svg circle {
+  stroke: var(--blue);
+}
+:root.starlight .options button.opt:not(.selected, .wrong, .right) {
+  background: none;
+}
+:root.starlight .lab .workspace .resultBox {
+  scroll-margin-block-end: 145px;
+  margin-bottom: 70px;
+}
+@media (max-width: 800px) {
+  :root.starlight .lab .workspace .resultBox {
+    padding-bottom: 60px;
+  }
+}
+
+.p-flag {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.p-flag[aria-pressed='true'],
+.p-flags {
+  color: var(--blue);
+}
+.v-sheetnav button[data-flagged],
+.examhead .nums button[data-flagged] {
+  position: relative;
+}
+.v-sheetnav button[data-flagged]:after,
+.examhead .nums button[data-flagged]:after {
+  content: '';
+  position: absolute;
+  right: 1px;
+  top: 0;
+  width: 9px;
+  height: 12px;
+  background: #e59539;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 74%, 0 100%);
+}
+:root.starlight .p-math-exam .statement {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 16px 0;
+}
+:root.starlight .p-math-exam .v-stem {
+  font-size: var(--v-question);
+  line-height: 1.7;
+  margin-block-end: 20px;
+  overflow-wrap: anywhere;
+}
+:root.starlight .p-math-exam .toolbar > b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+:root.starlight .p-math-exam .v-next {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+:root.starlight .statement .p-steps {
+  border: 0;
+  border-top: 1px solid var(--line);
+  box-shadow: none;
+  border-radius: 0;
+  padding: 14px 0 8px;
+  background: none;
+  max-width: 100%;
+  min-width: 0;
+}
+.p-step-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+:root.starlight .p-step-title h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.p-step-title button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--blue);
+  min-height: 44px;
+}
+:root.starlight .p-steps ol {
+  counter-reset: steps;
+  list-style: none;
+  padding: 0;
+  margin: 14px 0;
+}
+:root.starlight .p-steps li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 10px;
+  font-size: inherit;
+  counter-increment: steps;
+  margin: 0;
+  padding: 0 0 16px;
+  line-height: 1.86;
+  position: relative;
+}
+.p-steps li:before {
+  content: counter(steps);
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  color: white;
+  background: #214fc2;
+  font-weight: 550;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.p-steps li:not(:last-child):after {
+  content: '';
+  position: absolute;
+  top: 32px;
+  left: 11px;
+  bottom: 0;
+  border-left: 1px solid var(--line);
+}
+.p-method,
+.p-pitfall {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 9px;
+  line-height: 1.7;
+  color: var(--ink);
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.p-method svg,
+.p-pitfall svg {
+  margin-top: 3px;
+}
+.p-method {
+  background: var(--tint);
+}
+.p-pitfall {
+  background: color-mix(in srgb, #efb443 14%, var(--surface));
+}
+.p-method b,
+.p-pitfall b {
+  display: block;
+  margin-bottom: 5px;
+}
+.p-steps li > div,
+.p-pitfall > div,
+.p-method > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.p-step-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 0;
+}
+:root.starlight .p-step-buttons button {
+  white-space: normal;
+  height: auto;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* Keep the run result within reach even if the IME reduces the height. */
+.p-lab-tabs,
+.p-test-clock,
+.p-test-clock > * {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.p-lab-tabs {
+  gap: 16px;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.p-lab-tabs button {
+  min-height: 42px;
+}
+.p-lab-tabs [aria-expanded='true'] svg,
+.p-test-clock [aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+:root.starlight .lab .freeLab:not(.focusMode) .cm-editor .cm-scroller {
+  min-height: clamp(135px, 19dvh, 215px);
+}
+:root.starlight .lab .freeLab .resultBox .feedback.pass {
+  background: none;
+  padding: 0;
+  box-shadow: none;
+  color: var(--ink);
+  border: 0;
+}
+:root.starlight .lab .freeLab .resultBox .feedback.pass strong {
+  font-size: 17px;
+  color: var(--ink);
+}
+:root.starlight .lab .freeLab .resultBox .feedback.pass strong svg {
+  color: var(--ok);
+}
+:root.starlight .lab .freeLab .resultBox .feedback.pass pre {
+  margin: 8px 0;
+  font-size: 17px;
+  line-height: 1.5;
+  padding: 9px 12px;
+  color: var(--ink);
+  background: var(--tint);
+}
+:root.starlight .lab .freeLab .resultBox .v-runtime {
+  font-size: 13px;
+  color: var(--muted);
+}
+:root.starlight .p-math-exam .toolbar > b {
+  font-size: clamp(16px, 4.6vw, 20px);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+:root.starlight .p-math-exam .toolbar button {
+  min-height: 44px;
+  color: var(--blue);
+  font-size: 15px;
+  border: 0;
+  padding: 0 5px;
+  background: none;
+  box-shadow: none;
+}
+:root.starlight .p-math-exam .v-sheetnav[hidden] {
+  display: none;
+}
+.p-test-clock {
+  justify-content: space-between;
+  padding: 0 2px;
+  min-height: 49px;
+  font-size: 18px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.p-test-clock button {
+  font-size: 15px;
+  min-height: 44px;
+  color: var(--ink);
+}
+.p-test-clock b {
+  font-weight: 550;
+}
+.p-math-exam > .p-track {
+  margin: 4px 0 15px;
+  height: 5px;
+}
+:root.starlight .p-math-exam .v-stem {
+  background: var(--tint);
+  padding: 14px;
+  border-radius: 9px;
+  max-width: 100%;
+  color: var(--ink);
+}
+:root.starlight .statement .p-assist.p-answer-result {
+  padding: 5px 10px 5px 16px;
+  min-height: 76px;
+  border-radius: 10px;
+  line-height: 1.56;
+  font-size: 16px;
+}
+:root.starlight .statement .p-answer-result.ok {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 10%, var(--bg));
+}
+:root.starlight .statement .p-answer-result.bad {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 9%, var(--bg));
+}
+.p-answer-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 4px;
+  padding-block: 7px;
+}
+.p-answer-text > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.p-answer-text small {
+  width: 100%;
+  font-size: 13px;
+}
+.p-answer-text .katex {
+  color: var(--ink);
+  font-size: 1.28em;
+}
+:root.starlight .p-answer-result .p-reader {
+  width: clamp(75px, 23vw, 104px);
+}
+@media (max-width: 360px) {
+  :root.starlight .p-math-exam .toolbar {
+    gap: 4px;
+  }
+  :root.starlight .p-math-exam .toolbar button {
+    padding: 0;
+    font-size: 14px;
+  }
+  .p-lab-tabs {
+    gap: 8px;
+  }
+  .p-lab-tabs button {
+    font-size: 13px;
+  }
+}

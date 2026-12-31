@@ -1,3 +1,6 @@
+import { studyStorage } from '../starlight/storage';
+import { Rewards } from '../starlight/Rewards';
+import { useDisplay } from '../starlight/Context';
 import { clearExtras } from '../v8/Backup';
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { stopParty } from './Aurora';
@@ -6,7 +9,7 @@ import { StudyPreferences } from '../atlas/Preferences';
 import { api } from '../api';
 import licensesUrl from './licenses.txt?url';
 import { logAnswer } from '../v8/learning';
-import { KEY, load, fresh, finish, redo, record } from './store';
+import { KEY, load, fresh, finish, redo, record, today } from './store';
 import { bank, byId } from './bank';
 import { Context, useApp } from './shared';
 import { Home, Library, Knowledge, Pattern } from './Pages';
@@ -25,14 +28,14 @@ const SYNC_KEY = 'penguin.python.v6.serverSynced';
 let suppressSync = false;
 function syncedCount() {
   try {
-    return Math.max(0, parseInt(localStorage.getItem(SYNC_KEY)) || 0);
+    return Math.max(0, parseInt(studyStorage.getItem(SYNC_KEY)) || 0);
   } catch {
     return 0;
   }
 }
 function setSyncedCount(n) {
   try {
-    localStorage.setItem(SYNC_KEY, String(n));
+    studyStorage.setItem(SYNC_KEY, String(n));
   } catch {}
 }
 function Preferences({ close }) {
@@ -103,7 +106,7 @@ function Preferences({ close }) {
               .catch(() => show('许可文本加载失败。'));
         }}
       >
-        <summary>企鹅刷题 V8 · 运行说明及许可</summary>
+        <summary>企鹅刷题 V9 · 极地星光 · 运行说明及许可</summary>
         <p>
           Python 3.12.7 / Pyodide
           0.27.7。仅支持随包附带的标准库。学习判题忽略行尾空格和制表符，严格判题保留空格。两种模式均允许一个输出末尾换行。每次限时
@@ -121,7 +124,6 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
     [notice, msg] = useState(''),
     [bad, warn] = useState(false);
   const [reduced, reduce] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const still = reduced || db.motion === 'off';
   useEffect(() => {
     const mq = matchMedia('(prefers-reduced-motion: reduce)'),
       refresh = () => reduce(mq.matches);
@@ -144,6 +146,8 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
   if (!stack.current) stack.current = { entries: [loc], index: 0, pending: null };
   const [route, arg] = loc.split('/'),
     settings = () => show('settings');
+  const { tone, freeze } = useDisplay(db.theme, db.motion, route === 'test');
+  const still = reduced || freeze;
   const patch = (delta) => update((s) => ({ ...s, ...delta }));
   const toast = (text) => {
     msg(text);
@@ -151,7 +155,7 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
     watch.current = setTimeout(() => msg(''), 2350);
   };
   // 新提交双写服务端：history 里某题次数 +1 就是一次新作答
-  //（模拟考交卷是 10 道题各 +1）。导入/重置整包替换不走这里。
+  //（模拟考交卷是 30 道题各 +1）。导入/重置整包替换不走这里。
   const dbRef = useRef(db);
   dbRef.current = db;
   const update = (arg) => {
@@ -271,7 +275,7 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
   }
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.dataset.theme = db.theme;
+    root.dataset.theme = tone;
     root.dataset.route = route === 'training' ? 'lab' : route;
     root.dataset.motion = still ? 'off' : 'on';
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -281,7 +285,7 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
       window.scrollTo(0, route === 'practice' || route === 'test' ? 0 : scroller.current[loc] || 0);
       prev.current = loc;
     }
-  }, [loc, db.theme, still]);
+  }, [loc, tone, still]);
   useEffect(() => {
     const change = () => {
       const st = stack.current;
@@ -313,7 +317,7 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
   }, []);
   useEffect(() => {
     try {
-      localStorage.setItem(KEY, JSON.stringify(db));
+      studyStorage.setItem(KEY, JSON.stringify(db));
       warn(false);
     } catch {
       warn(true);
@@ -368,6 +372,14 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
     route === 'training' ? 'lab' : route === 'practice' ? origin.current.split('/')[0] : route;
   return (
     <Context.Provider value={ctx}>
+      <Rewards
+        progress={db.history}
+        dates={db.days}
+        bank={bank}
+        goal={db.goal}
+        count={(db.days[today()]?.length || 0) + gaoshuToday}
+        home={route === 'home'}
+      />
       <Header
         subject="python"
         current={current === 'level' ? 'home' : EXAM_ROUTES.has(current) ? 'exam' : current}
@@ -384,7 +396,7 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
       >
         {bad && (
           <div className="warn" role="alert">
-            浏览器无法保存当前进度，请在设置里导出备份。
+            本机无法保存当前进度，请在设置里导出备份。
           </div>
         )}
         <main className={'wrap page route-' + (route === 'training' ? 'lab' : route)} key={loc}>

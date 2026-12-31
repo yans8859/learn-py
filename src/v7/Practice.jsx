@@ -1,3 +1,6 @@
+import { FlagQuestion, FlagSummary } from '../starlight/Problems';
+import { CourseHeading } from '../starlight/CourseHeading';
+import { Reader } from '../starlight/Penguin';
 import { logAnswer, touch } from '../v8/learning';
 import { QuestionNav } from '../atlas/QuestionNav';
 import { ExamHeader, ExamPlan } from '../atlas/ExamPage';
@@ -12,9 +15,7 @@ import {
   CheckCircle2,
   CircleX,
   ArrowRight,
-  RefreshCw,
-  Lightbulb,
-  BookOpen,
+  RefreshCw, BookOpen,
   NotebookPen,
   ChevronRight,
   ChevronLeft,
@@ -30,15 +31,14 @@ import {
   Clock,
   Timer,
   ArrowUpRight,
-  ArrowLeft,
+  ArrowLeft
 } from 'lucide-react';
 import { bank, byId, typeOf, submission, version, grade, shuffle, named } from './bank';
 import { useApp, Top, Modal, StarButton, Tabs, pad } from './shared';
 import { seed, record, newExam, finish, examScore, EXAM_CATS } from './store';
 import { examples } from './lab';
 import { Editor, Snippet } from './editor';
-import { celebrate } from './Aurora';
-import { milestone } from './goals';
+
 import { session, compare, initialPythonState } from './engine';
 const abc = (i) => String.fromCharCode(65 + i);
 const answerOf = (q) => q.fillAnswer || q.options[q.answer];
@@ -97,7 +97,7 @@ function Notes({ q, close }) {
         value={db.notes[q.id] || ''}
         onChange={(e) => patch({ notes: { ...db.notes, [q.id]: e.target.value } })}
       />
-      <small>自动保存在当前浏览器，可从首页的「我的笔记」找回。</small>
+      <small>自动保存在本机，可从首页的「我的笔记」找回。</small>
     </Modal>
   );
 }
@@ -148,13 +148,6 @@ export function Practice({ id, exam = false, lab = false }) {
       );
       toast('第 ' + (db.exam.at + 1) + ' 题已提交，可在交卷前修改');
     } else {
-      if (ok && !assisted) {
-        const m = milestone(db, q);
-        if (m) {
-          if (m.text) toast(m.text);
-          celebrate(m.big);
-        }
-      }
       void logAnswer('python', q.id, text, ok, assisted);
       update((d) => record(d, q, ok, assisted));
     }
@@ -164,8 +157,7 @@ export function Practice({ id, exam = false, lab = false }) {
       <div className="lab narrow">
         <div className="pageTitle">
           <div>
-            <h1>代码实验室</h1>
-            <p>运行 Python，逐行查看变量和输出。</p>
+            <CourseHeading title="代码实验室" />
           </div>
         </div>
         <Drills open={training} toggle={showTraining} />
@@ -242,8 +234,9 @@ export function Practice({ id, exam = false, lab = false }) {
     <>
       <div className="qmeta">
         <span>第 {pad(q.level)} 关</span>
-        <em>{typeOf(q)}题</em>
-        {exam && db.exam?.cats?.[q.id] && <em>{db.exam.cats[q.id]}</em>}
+        <em>{exam && typeOf(q) === '选择' ? '单选题' : typeOf(q) + '题'}</em>
+        {exam && db.exam?.cats?.[db.exam.at] && <em>{db.exam.cats[db.exam.at]}</em>}
+        {exam && <FlagQuestion id={q.id} sheet={db.exam} change={(exam) => patch({ exam })} />}
         {q.optional && <em>选做</em>}
         {q.strictJudge && <em>严格判题</em>}
         {rnd > 0 && q.variant && <em>换题练习</em>}
@@ -304,6 +297,12 @@ export function Practice({ id, exam = false, lab = false }) {
               ))}
             </div>
             {helpers}
+            {!exam && (
+              <div className="p-assist">
+                <span>检查样例，再提交代码</span>
+                <Reader subject="python" id={q.id} />
+              </div>
+            )}
           </section>
           <div className="desk">
             <Workspace {...{ q, save, exam, assisted, rnd, again, againLabel }} />
@@ -411,7 +410,7 @@ function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solut
   });
   return (
     <>
-      {q.code && <Snippet code={q.code} numbered={q.codeLineNumbers} />}
+      {q.code && <Snippet code={q.code} numbered={true} />}
       {fill ? (
         <input
           className="answer"
@@ -450,6 +449,7 @@ function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solut
             >
               <strong>{abc(i)}</strong>
               <span>{q.options[index]}</span>
+              {!done && index === selected && <Check className="p-picked" />}
               {done && index === q.answer ? (
                 <CheckCircle2 />
               ) : done && selected === index ? (
@@ -459,8 +459,23 @@ function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solut
           ))}
         </div>
       )}
-      {!exam && !done && !solution && (
-        <HintSteps q={q} article={PATTERNS.find((p) => p.id === q.patternId)} onReveal={reveal} />
+      {!exam && (
+        <div className="p-assist">
+          {!done && !solution ? (
+            <HintSteps q={q} article={PATTERNS.find((p) => p.id === q.patternId)} onReveal={reveal} />
+          ) : (
+            <span>
+              {done
+                ? ok
+                  ? assisted
+                    ? '参考后答对 · 待独立完成'
+                    : '已独立答对'
+                  : '查看下方解析，再试一次'
+                : '已查看完整解法'}
+            </span>
+          )}
+          <Reader subject="python" id={q.id} />
+        </div>
       )}
       {!exam && solution && !done && (
         <div className="hint">
@@ -524,7 +539,7 @@ function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solut
         ) : (
           <>
             <button className="primary submit" disabled={empty || !changed} onClick={submit}>
-              {exam && prev && !changed ? '已提交' : '提交答案'} <Check />
+              {exam && prev && !changed ? '已提交' : '提交答案'}
             </button>
             {!exam && !last && (
               <button className="subtle skip" onClick={next}>
@@ -541,12 +556,11 @@ function Choice({ q, save, exam, rnd, next, again, last, assisted, reveal, solut
 function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again, againLabel }) {
   const { db, patch, update, open } = useApp();
   const id = lab ? 'lab' : q.id + (exam ? ':exam' : rnd ? ':v' : '');
-  const initial = lab
-    ? '# 在下方输入区填入数据，然后运行\nname = input()\nprint(f"你好，{name}！")'
-    : q.starter || '';
+  const initial = lab ? examples[0][2] : q.starter || '';
   const value = db.drafts[id] ?? initial;
   const [example, choose] = useState(null);
-  const [input, setInput] = useState(lab ? (db.drafts['lab:input'] ?? 'Python') : q.sampleInput);
+  const [input, setInput] = useState(lab ? (db.drafts['lab:input'] ?? '') : q.sampleInput);
+  const [expandInput, toggleInput] = useState(null);
   const [custom, setCustom] = useState(lab),
     [blind, setBlind] = useState(exam);
   const [state, setState] = useState(initialPythonState),
@@ -555,6 +569,7 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again, a
   const [full, focus] = useState(false),
     [traceMode, tracing] = useState(false),
     [sheet, setSheet] = useState(false);
+  const showInput = !lab || full || (expandInput ?? (!!input || /\binput\s*\(/.test(value)));
   const block = useRef(),
     originalScroll = useRef(0);
   function toggleFull() {
@@ -674,7 +689,7 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again, a
       const results = rs.map((r, i) => (custom && !submit ? r : compare(tests[i], r, !!q.strictJudge)));
       const ok = results.every((r) => r.ok);
       if (submit) save(ok, value);
-      show({ results, ok, submit, custom: !submit && custom, trace, source: value });
+      show({ results, ok, submit, custom: !submit && custom, trace, source: value, lab });
     } catch (e) {
       if (active.current && tick === rev.current) show({ error: e.message });
     } finally {
@@ -708,6 +723,7 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again, a
       selection: { anchor: 0 },
     });
     setInput(data);
+    toggleInput(null);
     update((d) => ({ ...d, drafts: { ...d.drafts, 'lab:input': data } }));
     choose(null);
     show(null);
@@ -733,15 +749,27 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again, a
         </div>
       )}
       {lab && !full && (
-        <div className="examples">
-          {examples.slice(0, 3).map(([label], i) => (
-            <button className="soft" key={i} disabled={busy} onClick={() => choose(i)}>
-              {label}
-            </button>
-          ))}
-          <button className="secondary" disabled={busy} onClick={() => setSheet(true)}>
-            全部示例 <ChevronDown size={14} />
-          </button>
+        <div className="p-lab-head">
+          <div>
+            <h2>{value === initial ? '循环求和' : '自由编程'}</h2>
+            <p>
+              {value === initial ? '把终点 4 改成 5，再运行一次。' : '运行 Python，逐行查看变量和输出。'}
+            </p>
+            <div className="p-lab-tabs">
+              <button className="p-link" disabled={busy} onClick={() => setSheet(true)}>
+                全部示例 <ChevronDown size={14} />
+              </button>
+              <button
+                className="p-link"
+                aria-expanded={showInput}
+                disabled={busy}
+                onClick={() => toggleInput(!showInput)}
+              >
+                标准输入{input ? ' · 已填' : ''} <ChevronDown size={14} />
+              </button>
+            </div>
+          </div>
+          <Reader subject="python" />
         </div>
       )}
       {sheet && (
@@ -785,7 +813,8 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again, a
         </Modal>
       )}
       <Editor
-        {...{ value, initial, editor, state, busy, full, toggleFull }}
+        {...{ value, initial, editor, busy, full, toggleFull }}
+        state={lab && result && !busy && state.includes('准备中') ? 'Python · 准备下次运行' : state}
         onChange={edit}
         onRun={() => run()}
       />
@@ -803,7 +832,7 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again, a
           <ChevronDown />
         </button>
       )}
-      {custom && (
+      {custom && showInput && (
         <div className="stdin">
           <label>
             标准输入 <small>每行对应一次 input()</small>
@@ -1015,7 +1044,7 @@ function Results({ result: r, blind, assisted, jump, again, againLabel }) {
         {title}
         {r.submit ? ' · ' + count + ' / ' + r.results.length : ''}
       </strong>
-      {!hidden && !r.trace && (
+      {!hidden && !r.trace && !r.lab && (
         <small className="v-runtime">
           本机执行合计 {r.results.reduce((total, x) => total + (x.elapsedMs || 0), 0).toFixed(2)} ms ·
           含编译与测试，不计 Python 启动
@@ -1080,6 +1109,11 @@ function Results({ result: r, blind, assisted, jump, again, againLabel }) {
       ) : r.custom ? (
         <>
           <pre>{fail.output || '（无输出）'}</pre>
+          {r.lab && !r.trace && (
+            <small className="v-runtime">
+              本机执行 {(fail.elapsedMs || 0).toFixed(2)} ms · 不计 Python 启动
+            </small>
+          )}
           {fail.stderr && <pre>{fail.stderr}</pre>}
         </>
       ) : (
@@ -1132,9 +1166,12 @@ export function ExamStart() {
         <ExamPlan
           title="期末结构卷 · 30 题"
           minutes={db.exam?.duration || duration}
-          parts={[['单选', 25, 2], ...EXAM_CATS.map((cat) => ['编程 · ' + cat, 1, 10])]}
+          parts={[
+            ['单选题', 25, 2],
+            ...EXAM_CATS.map((cat) => ['编程 · ' + cat, 1, 10]),
+          ]}
         >
-          <p>25 道单选 + 5 道编程，编程五类各一道，需通过全部测试。考试期间关闭提示和讲解。</p>
+          <p>和期末一样：25 道单选，编程五类各一道（第 26–30 题，题面标明类别）。编程题需通过全部测试，考试期间关闭提示和讲解。</p>
         </ExamPlan>
         <section className="panel exam-settings">
           <h2>考试时长</h2>
@@ -1199,6 +1236,7 @@ function EndConfirm({ close }) {
   const { db, update, go } = useApp();
   return (
     <Modal close={close} title="确认交卷">
+      <FlagSummary sheet={db.exam} ids={db.exam.ids} />
       <p>
         已提交 {Object.keys(db.exam.answers).length} / {db.exam.ids.length} 题。未提交的题按 0
         分计算。
@@ -1238,7 +1276,7 @@ export function Exam() {
     <>
       <div className="examhead panel">
         <div className="flex">
-          <button className="plain" onClick={() => go('home')}>
+          <button data-leave-exam="true" className="plain" onClick={() => go('home')}>
             <ArrowLeft />
             暂离
           </button>
@@ -1255,7 +1293,15 @@ export function Exam() {
             <button
               key={x}
               className={(e.at === i ? 'active ' : '') + (e.answers[x] ? 'answered' : '')}
-              aria-label={'第 ' + (i + 1) + ' 题' + (e.answers[x] ? ' 已提交' : '')}
+              data-flagged={e.marked?.includes(x) || undefined}
+              aria-label={
+                '第 ' +
+                (i + 1) +
+                ' 题' +
+                (e.cats?.[i] ? ' 编程·' + e.cats[i] : '') +
+                (e.answers[x] ? ' 已提交' : '') +
+                (e.marked?.includes(x) ? ' 已标记' : '')
+              }
               onClick={() => patch({ exam: { ...e, at: i } })}
             >
               {i + 1}
@@ -1271,7 +1317,9 @@ export function Exam() {
 export function Report() {
   const { db, open, go } = useApp(),
     r = db.report.results,
-    score = examScore(r);
+    score = examScore(r),
+    choiceOk = r.filter((x) => x.ok && byId[x.id].kind !== 'program').length,
+    programOk = r.filter((x) => x.ok && byId[x.id].kind === 'program').length;
   return (
     <div className="narrow">
       <Top />
@@ -1284,9 +1332,9 @@ export function Report() {
         </h1>
         <p>
           {r.length === 30
-            ? `单选对 ${r.slice(0, 25).filter((x) => x.ok).length} / 25，编程对 ${r.slice(25).filter((x) => x.ok).length} / 5，`
-            : `共答对 ${r.filter((x) => x.ok).length} 题，`}
-          未提交 {r.filter((x) => !x.answered).length} 题。点开每道题可看答案和解析。
+            ? `单选答对 ${choiceOk} / 25，编程通过 ${programOk} / 5`
+            : `共答对 ${choiceOk + programOk} 题`}
+          ，未提交 {r.filter((x) => !x.answered).length} 题。点开每道题可看答案和解析。
         </p>
         {r.map((x, i) => {
           const p = byId[x.id];
@@ -1295,7 +1343,7 @@ export function Report() {
               <summary>
                 {x.ok ? <CheckCircle2 className="ok" /> : <CircleX className="bad" />}
                 {i + 1}. {p.title}
-                {db.report.cats?.[p.id] ? ' · ' + db.report.cats[p.id] : ''}
+                {x.cat && <em className="report-cat">编程 · {x.cat}</em>}
                 <ChevronDown />
               </summary>
               <p>{p.prompt}</p>

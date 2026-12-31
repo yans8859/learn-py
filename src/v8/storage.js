@@ -1,8 +1,8 @@
-// IndexedDB for pen strokes, previous submissions and offline progress.
-// Some file viewers do not expose IndexedDB. Keep a small local fallback.
+import { studyStorage } from '../starlight/storage';
+// Web 版：IndexedDB 为主、localStorage 兜底，键名与旧版一致。
 let database;
 const prefix = 'penguin.cache8:';
-export function warnStorage(message = '未能保存到本机。请先导出备份，检查浏览器的存储空间。') {
+export function warnStorage(message = '未能保存到本机。请先导出备份，检查可用存储空间。') {
   window.dispatchEvent(new CustomEvent('study-warning', { detail: message }));
 }
 function connect() {
@@ -18,18 +18,19 @@ function connect() {
   }));
 }
 function localKeys() {
-  return Object.keys(localStorage)
+  return studyStorage
+    .keys()
     .filter((k) => k.startsWith(prefix))
     .map((k) => k.slice(prefix.length));
 }
 export async function mutate(key, updater, readOnly = false) {
   const db = await connect();
   if (!db) {
-    let v = updater(JSON.parse(localStorage.getItem(prefix + key) || 'null'));
+    let v = updater(JSON.parse(studyStorage.getItem(prefix + key) || 'null'));
     if (!readOnly)
       v == null
-        ? localStorage.removeItem(prefix + key)
-        : localStorage.setItem(prefix + key, JSON.stringify(v));
+        ? studyStorage.removeItem(prefix + key)
+        : studyStorage.setItem(prefix + key, JSON.stringify(v));
     return v;
   }
   return new Promise((resolve, reject) => {
@@ -58,8 +59,11 @@ export async function entries(scope = '') {
     return Object.fromEntries(
       localKeys()
         .filter((k) => k.startsWith(scope))
-        .map((k) => [k, JSON.parse(localStorage.getItem(prefix + k))]),
+        .map((k) => [k, JSON.parse(studyStorage.getItem(prefix + k))]),
     );
+  return indexedEntries(db, scope);
+}
+function indexedEntries(db, scope) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction('records', 'readonly'),
       s = tx.objectStore('records');
@@ -73,9 +77,9 @@ export async function entries(scope = '') {
 export async function replaceEntries(scope, data) {
   const db = await connect();
   if (!db) {
-    for (const k of localKeys()) if (k.startsWith(scope)) localStorage.removeItem(prefix + k);
+    for (const k of localKeys()) if (k.startsWith(scope)) studyStorage.removeItem(prefix + k);
     for (const [k, v] of Object.entries(data))
-      if (k.startsWith(scope)) localStorage.setItem(prefix + k, JSON.stringify(v));
+      if (k.startsWith(scope)) studyStorage.setItem(prefix + k, JSON.stringify(v));
     return;
   }
   return new Promise((resolve, reject) => {
@@ -89,7 +93,7 @@ export async function replaceEntries(scope, data) {
 }
 export function read(key, fallback = null) {
   try {
-    const v = JSON.parse(localStorage.getItem('penguin.v8.' + key) || 'null');
+    const v = JSON.parse(studyStorage.getItem('penguin.v8.' + key) || 'null');
     return v ?? fallback;
   } catch {
     return fallback;
@@ -98,8 +102,8 @@ export function read(key, fallback = null) {
 export function write(key, v) {
   try {
     v == null
-      ? localStorage.removeItem('penguin.v8.' + key)
-      : localStorage.setItem('penguin.v8.' + key, JSON.stringify(v));
+      ? studyStorage.removeItem('penguin.v8.' + key)
+      : studyStorage.setItem('penguin.v8.' + key, JSON.stringify(v));
     return true;
   } catch {
     warnStorage();

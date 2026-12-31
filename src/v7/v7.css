@@ -1300,6 +1300,16 @@ summary::-webkit-details-marker {
 .report > summary {
   padding: 18px 0;
 }
+.report-cat {
+  background: var(--soft);
+  color: var(--blue);
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .report > p,
 .report > .secondary,
 .report > pre {

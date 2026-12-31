@@ -9,6 +9,12 @@ import "./v8/design.css";
 import "./atlas/base.css";
 import "./atlas/home.css";
 import "./atlas/study.css";
+import "./starlight/polar.css";
+import "./starlight/lessons.css";
+import "./starlight/layers.css";
+import "./starlight/settings.css";
+import "./starlight/cards.css";
+import "./starlight/insights.css";
 import "./fonts.css";
 
 const queryClient = new QueryClient({

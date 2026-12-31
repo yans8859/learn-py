@@ -1,3 +1,4 @@
+import { studyStorage } from '../starlight/storage';
 import { useLayoutEffect, useEffect, useState, useRef } from 'react';
 import {
   PenLine,
@@ -34,7 +35,7 @@ export function usePage(k, oldKey) {
         let prev;
         if (!v && oldKey)
           try {
-            prev = JSON.parse(localStorage.getItem(oldKey));
+            prev = JSON.parse(studyStorage.getItem(oldKey));
           } catch {}
         set(v || prev || blankPage());
       })

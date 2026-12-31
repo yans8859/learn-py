@@ -1,3 +1,10 @@
+import { Medals } from '../starlight/Medals';
+import { Planet } from '../starlight/Planet';
+import { Trail } from '../starlight/Trail';
+import { Landscape } from '../starlight/Scenery';
+import { Fold } from '../starlight/Marks';
+import { useSky } from '../starlight/Context';
+import { CalendarDays } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import {
   CodeXml,
@@ -7,26 +14,19 @@ import {
   ChevronLeft,
   Check,
   BarChart3,
-  Medal,
-  Flame,
-  History,
+  Medal, History,
   ArrowRight,
   Star,
-  NotebookPen,
-  PencilLine,
-  Flag,
-  List,
-  Route,
+  NotebookPen, Flag,
+  List
 } from 'lucide-react';
 import { QuickFind } from '../atlas/QuickFind';
-import { ToolMark, ExamMark } from '../atlas/Marks';
+import { ExamMark } from '../atlas/Marks';
 import { starsFor } from '../v7/goals';
-import { ascent, lake, summit, aurora as nightScene } from '../atlas/images';
 import { Modal } from '../v7/shared';
 import { todayKey } from '../sharedSettings';
 import { read } from './storage';
 import { labels, studyDay, topics, dayPlus, schedule, lastViewed } from './learning';
-const scenes = { python: ascent, gaoshu: lake, gaoshu2: summit };
 const icons = { python: CodeXml, gaoshu: Infinity, gaoshu2: Sigma };
 export function Switcher({ subject, change }) {
   return (
@@ -178,152 +178,108 @@ function Stats({ subject, days, mastered, total, tried, wins, count, goal, setti
   let offset = days[today] ? 0 : 1,
     streak = 0;
   while (days[dayPlus(now, -offset - streak)]) streak++;
-  const monday = -(now.getDay() + 6) % 7;
-  const pct = Math.round((mastered * 100) / total);
   return (
-    <section className="v-metrics panel">
-      <div className="a-between">
-        <h2>学习进度</h2>
-        <button className="a-streak" onClick={() => showCalendar(today)}>
-          <Flame size={16} fill="currentColor" aria-hidden="true" /> 连续 {streak} 天
+    <section className="v-metrics p-today">
+      <div className="p-row">
+        <h2>今日学习</h2>
+        <button
+          className="p-cal"
+          aria-label={'学习日历，连续 ' + streak + ' 天'}
+          onClick={() => showCalendar(today)}
+        >
+          <CalendarDays size={18} />
+          <span>连续 {streak} 天</span>
+          <ChevronRight size={15} />
         </button>
       </div>
-      <div className="a-figures">
-        <div
-          title={'必做题已掌握 ' + pct + '%'}
-          className="a-orbit"
-          style={{ '--pct': (100 * mastered) / total + '%' }}
-        >
+      <div className="p-numbers">
+        <button className="a-goal" onClick={settings} title="调整三科共用的每日目标">
           <b>
-            {pct}
-            <small>%</small>
+            {count}
+            <small> / {goal} 题</small>
           </b>
-        </div>
-        <div>
-          <b>
-            {mastered}
-            <small> / {total}</small>
-          </b>
-          已掌握
-        </div>
-        <div>
-          <b>{tried ? Math.round((wins * 100) / tried) + '%' : '—'}</b>正确率
+          <span>每日目标 {count >= goal && <Check size={15} />}</span>
+        </button>
+        <div title="本科目累计作答正确率">
+          <b>{tried ? Math.round((wins * 100) / tried) + '%' : '—'}</b>
+          <span>正确率</span>
         </div>
         <div title={Math.floor(seconds / 60) + ' 分 ' + (seconds % 60) + ' 秒'}>
           <b>
             {Math.floor(seconds / 60)}
             <small> 分</small>
           </b>
-          今日学习
+          <span>学习时长</span>
         </div>
       </div>
-      <button className="a-goal" onClick={settings} title="调整三科共用的每日目标">
+      <div
+        className="p-track"
+        role="progressbar"
+        aria-label="三科每日目标"
+        aria-valuenow={Math.min(count, goal)}
+        aria-valuemin={0}
+        aria-valuemax={goal}
+      >
+        <i style={{ width: Math.min(100, (100 * count) / goal) + '%' }} />
+      </div>
+      <div className="p-more-stats">
         <span>
-          每日目标
-          <PencilLine size={14} aria-hidden="true" />
+          必做已掌握 {mastered} / {total}
         </span>
-        <b>
-          {count >= goal && <Check size={15} />} {count} / {goal} 题
-        </b>
-        <i>
-          <i style={{ width: Math.min(100, (100 * count) / goal) + '%' }} />
-        </i>
-      </button>
-      <div className="a-calendar">
-        <button className="a-calendar-link" onClick={() => showCalendar(today)}>
-          <span>学习日历</span>
-          <small>
-            {now.getMonth() + 1} 月 {now.getDate()} 日 星期{'日一二三四五六'[now.getDay()]}{' '}
-            <ChevronRight size={15} />
-          </small>
+        <button onClick={() => showCalendar(today)}>
+          学习日历
+          <ChevronRight size={15} />
         </button>
-        <div className="a-week">
-          {Array.from({ length: 7 }, (_, i) => {
-            const day = dayPlus(now, monday + i);
-            return (
-              <button
-                type="button"
-                key={day}
-                aria-label={day + '，已练 ' + (days[day] || 0) + ' 题'}
-                aria-current={day === today ? 'date' : undefined}
-                disabled={day > today}
-                onClick={() => showCalendar(day)}
-                className={days[day] ? 'has-entries' : ''}
-              >
-                <small>{'一二三四五六日'[i]}</small>
-                <b>{Number(day.slice(-2))}</b>
-              </button>
-            );
-          })}
-        </div>
       </div>
     </section>
   );
 }
-
-function Cover({ subject, current, active, stage, start, tried, heroSubs, shortcuts }) {
+function Cover({ subject, current, active, start, tried, shortcuts }) {
+  const { cfg } = useSky();
   return (
-    <section className="a-cover panel">
-      <div
-        className="hero polar"
-        data-course={subject}
-        style={{
-          '--scene': 'url("' + scenes[subject] + '")',
-          '--night-scene': 'url("' + nightScene + '")',
-        }}
-      >
-        <div className="a-scene" aria-hidden="true" />
-        <div className="a-copy">
-          <span className="a-kicker">
-            <Flag size={16} fill="currentColor" aria-hidden="true" />
-            {current ? '第 ' + pad(active.n) + ' 关' : '已完成全部关卡'}
-            {current && (
-              <>
-                <i />
-                {stage(active.n)}
-              </>
-            )}
+    <section className="p-cover">
+      <div className="hero polar p-hero" data-course={subject}>
+        <div className="p-hero-text">
+          <span>
+            <Flag size={16} fill="currentColor" />
+            {current ? '第 ' + pad(active.n) + ' 关' : '全部通关'}
           </span>
-          <h1 className={current && active.name.length > 7 ? 'long' : ''}>
-            {current ? active.name : '全部通关'}
-          </h1>
-          <p>{current ? (heroSubs?.[active.n - 1] ?? active.sub) : '全部必做题都已独立答对'}</p>
+          <h1 className={active?.name.length > 7 ? 'long' : ''}>{current ? active.name : '山巅相见'}</h1>
+          <p>
+            {current ? '已完成 ' + active.ma + ' / ' + active.req.length + ' 题' : '必做题已全部掌握'}
+          </p>
           <button type="button" className="primary" onClick={start}>
-            {current ? (tried ? '继续学习' : '开始闯关') : '随机练习'}
-            <ArrowRight size={18} />
+            {current ? (tried ? '继续学习' : '开始闯关') : '随机练习'} <ArrowRight size={18} />
           </button>
         </div>
+        <Landscape />
       </div>
-      <div className="v-launch">
+      <div className="v-launch p-quick">
         {shortcuts.map(([mark, title, subtitle, action]) => (
-          <button type="button" key={mark} onClick={action}>
-            <ToolMark name={mark} />
-            <span>
-              <b>{title}</b>
-              <small>{subtitle}</small>
-            </span>
+          <button type="button" key={mark} onClick={action} title={subtitle}>
+            <Fold name={mark} />
+            <span>{title}</span>
           </button>
         ))}
       </div>
     </section>
   );
 }
-
 function RouteList({ levels, current, openLevel, compact, setCompact }) {
   const [preview, setPreview] = useState(null);
+  const [map, showMap] = useState(false);
+  const { subject } = useSky();
   const timer = useRef(null);
   const held = useRef(false);
   const cancel = () => clearTimeout(timer.current);
   useEffect(() => cancel, []);
   return (
-    <section className="trail panel">
+    <section className="trail panel p-trail">
       <div className="a-between">
-        <h2>
-          闯关路线 <small>共 {levels.length} 关</small>
-        </h2>
-        <button type="button" className="a-view" onClick={() => setCompact(!compact)}>
-          {compact ? <Route size={16} /> : <List size={16} />}
-          {compact ? '地图模式' : '紧凑列表'}
+        <h2>闯关路线</h2>
+        <button type="button" className="p-link p-map-link" onClick={() => showMap(true)}>
+          查看地图
+          <ChevronRight size={16} />
         </button>
       </div>
       <div className={'a-route' + (compact ? ' a-compact' : '')}>
@@ -391,6 +347,20 @@ function RouteList({ levels, current, openLevel, compact, setCompact }) {
           );
         })}
       </div>
+      <button type="button" className="p-list-mode p-link" onClick={() => setCompact(!compact)}>
+        <List size={16} />
+        {compact ? '展开列表' : '紧凑列表'}
+      </button>
+      {map && (
+        <Trail
+          {...{ subject, levels, current, openLevel }}
+          close={() => showMap(false)}
+          goList={() => {
+            setCompact(true);
+            showMap(false);
+          }}
+        />
+      )}
       {preview && (
         <Modal title={'第 ' + pad(preview.n) + ' 关'} close={() => setPreview(null)}>
           <h3>{preview.name}</h3>
@@ -428,7 +398,7 @@ function Extras(props) {
   } = props;
   const numNotes = Object.values(notes).filter(Boolean).length;
   return (
-    <aside className="a-side">
+    <aside className="a-side p-extras">
       <section className="panel shortcuts">
         <h2>我的学习</h2>
         {[
@@ -484,6 +454,14 @@ export function Dashboard(props) {
     openArticle,
   } = props;
   const [panel, set] = useState('');
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('polar-show-analysis') === subject) {
+        sessionStorage.removeItem('polar-show-analysis');
+        set('学情分析');
+      }
+    } catch {}
+  }, [subject]);
   const [date, setDate] = useState(todayKey);
   const showCalendar = (day) => {
     setDate(day);
@@ -538,8 +516,8 @@ export function Dashboard(props) {
   ];
   const empty = panel === '我的笔记' || panel === '我的收藏';
   return (
-    <div className="v-home atlas-home">
-      <div className="a-course-row">
+    <div className="v-home atlas-home p-home">
+      <div className="p-subjects">
         <Switcher subject={subject} change={onSubjectChange} />
         <QuickFind {...{ subject, bank, articles, notes, practice, openArticle, levels, current }} />
       </div>
@@ -561,6 +539,7 @@ export function Dashboard(props) {
       <RouteList levels={allLevels} {...{ current, openLevel, compact, setCompact }} />
       <Extras
         {...props}
+        medals={() => set('我的勋章')}
         wrong={wrong}
         misses={misses}
         stars={stars}
@@ -570,8 +549,27 @@ export function Dashboard(props) {
         starTotal={allLevels.reduce((sum, l) => sum + l.starCount, 0)}
         maxStars={levels.length * 3}
       />
-      {panel && (
-        <Modal title={panel} close={close} wide={panel === '学情分析'}>
+      {panel === '学情分析' && (
+        <Planet
+          {...{ articles, bank, hist, days, mastered, tried, wins, close }}
+          total={required.length}
+          practice={(list) => {
+            close();
+            practice(list);
+          }}
+        >
+          <Analysis
+            {...{ articles, bank, hist }}
+            practice={(list) => {
+              close();
+              practice(list);
+            }}
+          />
+        </Planet>
+      )}
+      {panel === '我的勋章' && <Medals close={close} calendar={showCalendar} original={props.medals} />}
+      {panel && panel !== '学情分析' && panel !== '我的勋章' && (
+        <Modal title={panel} close={close}>
           {panel === '学习日历' ? (
             <Calendar key={date} days={days} subject={subject} initial={date} />
           ) : empty ? (
@@ -587,15 +585,7 @@ export function Dashboard(props) {
                 去练习 <ArrowRight size={15} />
               </button>
             </div>
-          ) : (
-            <Analysis
-              {...{ articles, bank, hist }}
-              practice={(list) => {
-                close();
-                practice(list);
-              }}
-            />
-          )}
+          ) : null}
         </Modal>
       )}
     </div>

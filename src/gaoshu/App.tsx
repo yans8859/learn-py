@@ -1,10 +1,15 @@
+import { Rewards } from '../starlight/Rewards';
+import { Review } from '../starlight/Review';
+import { DailyCards } from '../starlight/Flash';
+import { CourseHeading } from '../starlight/CourseHeading';
+import { useDisplay } from '../starlight/Context';
 import { clearExtras } from '../v8/Backup';
 import { Dashboard } from '../v8/Hub';
-import { Catalog, ClearDesk } from '../atlas/Catalog';
+import { Catalog } from '../atlas/Catalog';
 import { Header } from '../atlas/Shell';
 import { read, write } from '../v8/storage';
 import { timeline } from '../v8/learning';
-import { BookmarkToggle, Bookmarks, ReviewSummary } from '../v8/Toolkit';
+import { BookmarkToggle, Bookmarks } from '../v8/Toolkit';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -149,13 +154,14 @@ export function GaoshuApp({
   }, [route]);
   // 共用设置（主题/动态效果/每日目标/字号）与 Python 那边同一份
   const [shared, setShared] = useState<SharedSettings>(readShared);
+  const { tone, freeze } = useDisplay(shared.theme, shared.motion, route.name === 'examRun');
   const patch = (delta: Partial<SharedSettings>) => {
     patchShared(delta);
     setShared((prev) => ({ ...prev, ...delta }));
   };
   useEffect(() => {
-    document.documentElement.dataset.theme = shared.theme;
-    document.documentElement.dataset.motion = shared.motion === 'off' ? 'off' : 'on';
+    document.documentElement.dataset.theme = tone;
+    document.documentElement.dataset.motion = freeze ? 'off' : 'on';
     document.documentElement.dataset.route = route.name;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
@@ -164,7 +170,7 @@ export function GaoshuApp({
         getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
       );
     }
-  }, [shared.theme, shared.motion, route.name]);
+  }, [tone, freeze, route.name]);
 
   const state: State = stateQuery.data ?? { attempts: [], favorites: [], exams: [] };
   const status = useMemo(() => deriveStatus(state.attempts), [state.attempts]);
@@ -178,7 +184,7 @@ export function GaoshuApp({
       state.attempts.filter((a) => todayKey(new Date(a.createdAt)) === today).map((a) => a.problemId),
     ).size;
     return mine + othersToday;
-  }, [state.attempts, othersToday]);
+  }, [state.attempts, othersToday, todayKey()]);
   const starred = useMemo(
     () => new Set(state.favorites.filter((f) => f.starred).map((f) => f.problemId)),
     [state.favorites],
@@ -217,7 +223,8 @@ export function GaoshuApp({
   useEffect(() => {
     try {
       history.scrollRestoration = 'manual';
-      history.replaceState({ route: { name: 'home' }, subject: course.subject }, '');
+      if (history.state?.subject !== course.subject)
+        history.replaceState({ route, subject: course.subject }, '');
     } catch {
       /* ignore */
     }
@@ -251,10 +258,19 @@ export function GaoshuApp({
   return (
     <div
       className="gaoshu-root min-h-screen"
-      data-theme={shared.theme}
-      data-motion={shared.motion === 'off' ? 'off' : 'on'}
+      data-theme={tone}
+      data-motion={freeze ? 'off' : 'on'}
       style={{ '--gs-font': `${shared.font}px` } as React.CSSProperties}
     >
+      {stateQuery.data && (
+        <Rewards
+          records={state.attempts}
+          bank={course.bank}
+          goal={shared.goal}
+          count={todayCount}
+          home={route.name === 'home'}
+        />
+      )}
       <Header
         subject={course.subject}
         current={activeTab}
@@ -340,7 +356,12 @@ export function GaoshuApp({
               onOpen={(id) => go({ name: 'article', id })}
             />
           ) : route.name === 'article' ? (
-            <ArticlePage course={course} id={route.id} onBack={back} />
+            <ArticlePage
+              course={course}
+              id={route.id}
+              onBack={back}
+              onPractice={(ids) => go({ name: 'practice', ids, start: 0 })}
+            />
           ) : route.name === 'review' ? (
             <ReviewPage
               toBank={() => {
@@ -349,7 +370,6 @@ export function GaoshuApp({
               }}
               state={state}
               course={course}
-              status={status}
               starred={starred}
               onPractice={(ids, start) => go({ name: 'practice', ids, start })}
             />
@@ -619,9 +639,7 @@ function BankPage({
     <div className="narrow library catalog-page">
       <div className="pageTitle">
         <div>
-          <h1>
-            {course.label} {written ? '大题练习' : '题库'}
-          </h1>
+          <CourseHeading title={written ? '大题练习' : '题库'} />
           {written ? (
             <p>共 {all.length} 道大题 · 支持手写和打字</p>
           ) : (
@@ -641,6 +659,7 @@ function BankPage({
       </div>
       <Catalog
         levels={course.levels}
+        resume={(q: Q) => onPractice(ids, list.indexOf(q))}
         modes={modes}
         kinds={written ? null : Object.values(KIND_LABEL)}
         all={all}
@@ -684,12 +703,9 @@ function KnowledgePage({
   );
   const cheat = list.find((a) => a.id === course.cheatId);
   return (
-    <div className="narrow">
+    <div className="narrow p-knowledge">
+      <CourseHeading title="知识库" />
       <div className="pageTitle">
-        <div>
-          <h1>{course.label} 知识库</h1>
-          <p>共 {course.articles.length} 篇 · 先看基础，再刷题</p>
-        </div>
         <label className="search">
           <Search size={16} />
           <input
@@ -700,6 +716,7 @@ function KnowledgePage({
           />
         </label>
       </div>
+      {!query && <DailyCards articles={course.articles} onOpen={onOpen} />}
       <Bookmarks subject={course.subject} articles={course.articles} open={onOpen} />
       {cheat && (
         <button
@@ -747,7 +764,18 @@ function KnowledgePage({
   );
 }
 
-function ArticlePage({ course, id, onBack }: { course: Course; id: string; onBack: () => void }) {
+function ArticlePage({
+  course,
+  id,
+  onBack,
+  onPractice,
+}: {
+  course: Course;
+  id: string;
+  onBack: () => void;
+  onPractice: (ids: string[]) => void;
+}) {
+  const related = course.bank.filter((q) => q.kp === id).map((q) => q.id);
   const article = course.articles.find((a) => a.id === id);
   if (!article) return null;
   return (
@@ -763,6 +791,11 @@ function ArticlePage({ course, id, onBack }: { course: Course; id: string; onBac
         <div className="overflow-x-auto">
           <Tex text={article.body} />
         </div>
+        {related.length > 0 && (
+          <button type="button" className="primary p-related" onClick={() => onPractice(related)}>
+            练习相关题目 · {related.length} 题 <ChevronRight size={16} />
+          </button>
+        )}
       </section>
     </div>
   );
@@ -772,102 +805,32 @@ function ReviewPage({
   toBank,
   state,
   course,
-  status,
   starred,
   onPractice,
 }: {
   toBank: () => void;
   state: State;
   course: Course;
-  status: Map<string, Status>;
   starred: Set<string>;
   onPractice: (ids: string[], start: number) => void;
 }) {
-  const wrong = course.bank.filter((q) => status.get(q.id) === 'wrong');
-  const pending = course.bank.filter((q) => status.get(q.id) === 'pending');
-  const queue = [...wrong, ...pending];
   return (
-    <div className="narrow review-page">
-      <div className="pageTitle">
-        <div>
-          <h1>错题本</h1>
-          <p>独立答对后自动移出</p>
-        </div>
-        {queue.length > 0 && (
-          <button
-            type="button"
-            className="primary"
-            onClick={() =>
-              onPractice(
-                queue.map((q) => q.id),
-                0,
-              )
-            }
-          >
-            <Play size={16} /> 开始重练（{queue.length} 题）
-          </button>
-        )}
-      </div>
-      <ReviewSummary
-        subject={course.subject}
-        hist={timeline(state.attempts)}
-        bank={course.bank}
-        practice={(list: Q[]) =>
-          onPractice(
-            list.map((q) => q.id),
-            0,
-          )
-        }
-      />
-      {queue.length === 0 ? (
-        <ClearDesk go={toBank} />
-      ) : (
-        <section className="panel listbox">
-          {wrong.length > 0 && (
-            <>
-              <h3 className="blocktitle">错题（{wrong.length}）</h3>
-              <div className="questions">
-                {wrong.map((q, i) => (
-                  <QuestionRow
-                    key={q.id}
-                    q={q}
-                    st="wrong"
-                    starred={starred.has(q.id)}
-                    onClick={() =>
-                      onPractice(
-                        queue.map((x) => x.id),
-                        i,
-                      )
-                    }
-                  />
-                ))}
-              </div>
-            </>
-          )}
-          {pending.length > 0 && (
-            <>
-              <h3 className="blocktitle">待独立完成（{pending.length}）</h3>
-              <div className="questions">
-                {pending.map((q, i) => (
-                  <QuestionRow
-                    key={q.id}
-                    q={q}
-                    st="pending"
-                    starred={starred.has(q.id)}
-                    onClick={() =>
-                      onPractice(
-                        queue.map((x) => x.id),
-                        wrong.length + i,
-                      )
-                    }
-                  />
-                ))}
-              </div>
-            </>
-          )}
-        </section>
-      )}
-    </div>
+    <Review
+      bank={course.bank}
+      articles={course.articles}
+      hist={timeline(state.attempts)}
+      typeOf={(q: Q) => KIND_LABEL[q.kind]}
+      toBank={toBank}
+      stars={starred}
+      notes={Object.fromEntries(state.favorites.map((f) => [f.problemId, f.note || '']))}
+      practice={(rows: Q[], i = 0) =>
+        onPractice(
+          rows.map((q) => q.id),
+          i,
+        )
+      }
+      children={null}
+    />
   );
 }
 

@@ -1,0 +1,498 @@
+.p-mirror {
+  position: relative;
+  width: 100%;
+  max-width: 456px;
+  margin: 0 auto;
+  aspect-ratio: 1.5;
+  isolation: isolate;
+  user-select: none;
+  overflow: hidden;
+}
+.p-mirror > img,
+.p-mirror > .p-bird {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.p-mirror .p-alps {
+  top: 6%;
+  height: 96%;
+}
+.p-mirror > .p-greet {
+  position: absolute;
+  inset: 17% 11% 16% 43%;
+  background: none;
+  border: none;
+}
+[data-theme='night'] .p-mirror > img {
+  border-radius: 16px;
+}
+.p-dressing .p-body {
+  padding-top: 0;
+}
+.p-show,
+.p-show button,
+.p-moves,
+.p-moves button,
+.p-tabs,
+.p-tabs button,
+.p-setting,
+.p-volume,
+.p-options summary {
+  display: flex;
+  align-items: center;
+}
+.p-show {
+  justify-content: space-between;
+  padding: 2px 0 4px;
+}
+:root .p-show button {
+  min-height: 40px;
+  gap: 6px;
+  color: var(--blue);
+  font-size: 14px;
+  padding: 0 5px;
+  background: none;
+}
+.p-show button:disabled {
+  color: var(--dim);
+}
+.p-moves {
+  gap: 10px;
+  justify-content: space-between;
+  margin: 0 0 8px;
+}
+:root.starlight .p-moves button {
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 3px;
+  color: var(--ink);
+  font-size: 14px;
+  background: var(--tint);
+  min-height: 43px;
+  border-radius: 8px;
+}
+:root .p-moves button[aria-pressed='true'] {
+  color: var(--blue);
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+  background: var(--soft);
+}
+.p-tabs {
+  gap: clamp(18px, 7vw, 36px);
+  margin: 0 0 17px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root.starlight .p-tabs button {
+  font-size: 16px;
+  min-height: 44px;
+  padding: 4px 1px 5px;
+  color: var(--muted);
+  background: none;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+  white-space: nowrap;
+}
+:root.starlight .p-tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 650;
+  border-color: var(--blue);
+}
+.p-garments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 2px;
+  margin: 0 -1px 20px;
+}
+:root.starlight .p-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+  min-height: 98px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  padding: 12px 4px 9px;
+}
+:root.starlight .p-tile[aria-pressed='true'] {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.p-tile[aria-pressed='true']:after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 31px;
+  height: 31px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  background: var(--action);
+}
+.p-tile > svg.lucide {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  z-index: 2;
+  color: var(--muted);
+}
+.p-tile[aria-pressed='true'] > svg.lucide {
+  color: white;
+  top: 2px;
+  right: 2px;
+  stroke-width: 2.3;
+}
+.p-tile .p-item {
+  width: 84%;
+  max-width: 122px;
+  filter: drop-shadow(0 2px 2px #271b3930);
+}
+.p-tip {
+  font-size: 13px;
+  display: block;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 5px 0 10px;
+}
+.p-outfit-actions {
+  margin-top: 23px;
+}
+.p-outfit-actions button {
+  flex: 1;
+  min-height: 44px;
+}
+:root .p-setting,
+:root .p-options details:not(.about) > summary {
+  width: 100%;
+  min-height: 55px;
+  gap: 12px;
+  background: none;
+  color: var(--ink);
+  font-size: 16px;
+  text-align: left;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  box-sizing: border-box;
+}
+.p-setting b,
+.p-options summary {
+  font-weight: 510;
+}
+.p-setting > b,
+.p-setting > div:first-of-type:not(.tabs):not(.swatches) {
+  flex: 1;
+}
+.p-setting small {
+  font-size: 12px;
+  color: var(--muted);
+  display: block;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.p-setting .p-logo {
+  width: 27px;
+  height: 27px;
+}
+:root .p-setting > .p-toggle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: 48px;
+  min-width: 48px;
+  height: 28px;
+  min-height: 28px;
+  border-radius: 30px;
+  padding: 3px;
+  background: #8695ae66;
+  border: none;
+  position: relative;
+}
+.p-toggle:before {
+  content: '';
+  position: absolute;
+  inset: -9px -2px;
+}
+.p-toggle i {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.18s ease;
+  box-shadow: 0 1px 4px #20305340;
+}
+:root .p-setting > .p-toggle[aria-checked='true'] {
+  background: var(--action);
+}
+.p-toggle[aria-checked='true'] i {
+  transform: translateX(20px);
+}
+:root .p-setting select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  min-width: 112px;
+  min-height: 44px;
+  margin: -5px -27px -5px 0;
+  padding: 0 23px 0 2px;
+  text-align: right;
+  text-align-last: right;
+  font-weight: 450;
+  font-size: 15px;
+}
+.p-setting select + svg {
+  pointer-events: none;
+  color: var(--muted);
+}
+.p-setting option {
+  color: var(--ink);
+  background: var(--bg);
+}
+:root.starlight .p-top-end button:disabled {
+  color: var(--dim);
+  opacity: 0.66;
+}
+.p-options > .p-garments {
+  margin-bottom: 8px;
+}
+:root.starlight .p-options h3 {
+  font-size: 19px;
+  margin: 20px 0 10px;
+}
+:root.starlight .p-options h3:first-child {
+  margin-top: 2px;
+}
+:root.starlight .p-options .p-tile {
+  gap: 6px;
+  min-height: 88px;
+  padding: 0 0 7px;
+}
+.p-options .p-land {
+  width: 100%;
+  overflow: hidden;
+  aspect-ratio: 1.45;
+  isolation: isolate;
+  position: relative;
+}
+.p-options .p-land .p-alps {
+  width: 116%;
+  height: 116%;
+  left: -8%;
+  top: -12%;
+}
+.p-options .p-land .p-summit {
+  width: 54%;
+  left: 44%;
+  bottom: 13%;
+}
+.p-options .p-theme-cards .p-edge {
+  filter: none;
+}
+.p-options .p-setting {
+  column-gap: 10px;
+}
+:root.starlight .p-prefline .swatches,
+:root.starlight .p-options .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  justify-content: flex-end;
+  background: var(--tint);
+  padding: 3px;
+  border: none;
+  border-radius: 8px;
+  margin: 0;
+  max-width: 100%;
+  width: auto;
+}
+:root.starlight .p-options .tabs button,
+:root.starlight .p-options .swatches button {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 6px;
+  width: auto;
+  min-height: 35px;
+  padding: 5px clamp(7px, 2.2vw, 12px);
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 450;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  white-space: nowrap;
+  gap: 5px;
+}
+:root.starlight .p-options :is(.tabs, .swatches) button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--blue);
+  font-weight: 650;
+  box-shadow: 0 1px 4px #15234321;
+}
+.p-options .swatches svg {
+  display: none;
+}
+:root .p-options .p-goal-setup {
+  display: block;
+  padding: 14px 0 3px;
+  border-bottom: none;
+}
+:root .p-options .p-goal-setup .tabs,
+:root .p-options .p-fonts .tabs {
+  justify-content: space-between;
+  width: 100%;
+  margin: 11px 0 4px;
+}
+:root .p-options .p-goal-setup .tabs button,
+:root .p-options .p-fonts .tabs button {
+  flex: 1;
+}
+.p-volume {
+  gap: 14px;
+  color: var(--muted);
+  font-size: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.p-volume input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--blue);
+}
+.p-volume span {
+  min-width: 38px;
+  text-align: right;
+}
+.p-options details > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.p-options summary span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.p-options summary::-webkit-details-marker {
+  display: none;
+}
+.p-options details[open] > summary > svg:last-child {
+  transform: rotate(90deg);
+}
+.p-options .p-birthday input {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  flex: 1;
+  height: 40px;
+  padding: 0 8px;
+  background: var(--tint);
+  border: 0;
+  border-radius: 7px;
+  color: var(--ink);
+}
+.p-options details[open] {
+  padding-bottom: 14px;
+}
+.p-options .preferences-backup {
+  border: none;
+  scroll-margin-top: 12px;
+  margin-top: 25px;
+}
+.p-options .preferences-backup .v-backup {
+  padding: 0;
+  border: none;
+  background: none;
+}
+.p-options .about {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+}
+.p-options .about summary {
+  min-height: 48px;
+  gap: 8px;
+  justify-content: space-between;
+}
+.p-options .about pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  max-height: 45vh;
+  overflow: auto;
+}
+.p-options .row.actions {
+  margin: 15px 0;
+}
+.p-edition {
+  text-align: center;
+  font-size: 13px;
+}
+@media (min-width: 550px) {
+  .p-options .swatches svg {
+    display: block;
+  }
+  .p-options .p-land {
+    max-height: 105px;
+    display: flex;
+    justify-content: center;
+  }
+  .p-options .p-land .p-summit {
+    width: 42%;
+    max-width: 98px;
+  }
+}
+@media (max-width: 365px) {
+  :root.starlight .p-options .swatches button,
+  :root.starlight .p-options .tabs button {
+    padding: 5px 7px;
+    font-size: 13px;
+  }
+  .p-options .p-setting {
+    gap: 8px;
+  }
+  :root .p-setting,
+  :root .p-options details:not(.about) > summary {
+    font-size: 15px;
+  }
+  .p-moves {
+    gap: 6px;
+  }
+  .p-garments {
+    gap: 7px;
+  }
+}
+
+:root.starlight .p-setting .p-toggle {
+  justify-content: flex-start;
+}
+:root.starlight .p-mirror {
+  height: auto;
+  min-height: unset;
+  flex-shrink: 0;
+  aspect-ratio: 1.5;
+}
+:root.starlight .p-mirror img {
+  max-height: none;
+}
+:root.starlight .p-mirror canvas {
+  max-height: none;
+}
+.p-theme-cards button:not(:last-child) .p-land {
+  background: #fefefe;
+}
+:root.starlight .p-mirror .p-alps {
+  height: 100%;
+}

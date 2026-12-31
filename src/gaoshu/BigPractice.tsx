@@ -1,3 +1,4 @@
+import { Reader } from '../starlight/Penguin';
 import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { BookOpen, Check, ChevronRight, Eye, RotateCcw, Star, NotebookPen } from 'lucide-react';
 import { Paper, usePage, blankPage, hasInk } from '../v8/Paper';
@@ -201,6 +202,10 @@ export function BigPractice(p: Props) {
                   ? '半对，提交后进错题本'
                   : '还没拿下，提交后进错题本'}
             </span>
+          </div>
+          <div className="p-assist">
+            <span>按步骤核对得分</span>
+            <Reader subject={subject} id={q.id} />
           </div>
           <p className="big-final">
             最终结论：

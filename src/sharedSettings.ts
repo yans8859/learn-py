@@ -1,3 +1,4 @@
+import { studyStorage } from './starlight/storage';
 // 三门课共用的设置：学什么（Python / 高数上 / 高数下）+ 主题、动态效果、每日目标、
 // 编辑器字号。主题等四项存在 Python 的本地记录（penguin.python.v7）里，
 // 高数这边读写同一份，切回 Python 立刻生效；学什么单独记，下次打开
@@ -11,7 +12,7 @@ const PY_KEY_V6 = 'penguin.python.v6';
 
 export function loadSubject(): Subject {
   try {
-    const v = localStorage.getItem(SUBJECT_KEY);
+    const v = studyStorage.getItem(SUBJECT_KEY);
     return v === 'gaoshu' || v === 'gaoshu2' ? v : 'python';
   } catch {
     return 'python';
@@ -20,7 +21,7 @@ export function loadSubject(): Subject {
 
 export function saveSubject(subject: Subject) {
   try {
-    localStorage.setItem(SUBJECT_KEY, subject);
+    studyStorage.setItem(SUBJECT_KEY, subject);
   } catch {
     window.dispatchEvent(
       new CustomEvent('study-warning', { detail: '本机无法记住学科选择，请检查存储空间。' }),
@@ -39,7 +40,7 @@ const DEFAULTS: SharedSettings = { theme: 'clear', motion: 'auto', goal: 5, font
 
 function readPyRecord(): Record<string, unknown> | null {
   try {
-    const raw = localStorage.getItem(PY_KEY) || localStorage.getItem(PY_KEY_V6);
+    const raw = studyStorage.getItem(PY_KEY) || studyStorage.getItem(PY_KEY_V6);
     if (!raw) return null;
     const data = JSON.parse(raw) as unknown;
     return data && typeof data === 'object' && !Array.isArray(data)
@@ -83,7 +84,7 @@ export function patchShared(delta: Partial<SharedSettings>) {
       exam: null,
       report: null,
     };
-    localStorage.setItem(PY_KEY, JSON.stringify({ ...rec, ...delta }));
+    studyStorage.setItem(PY_KEY, JSON.stringify({ ...rec, ...delta }));
   } catch {
     window.dispatchEvent(
       new CustomEvent('study-warning', { detail: '本机无法保存设置，请导出备份后检查存储空间。' }),

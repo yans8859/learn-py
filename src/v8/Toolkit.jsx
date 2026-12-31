@@ -1,3 +1,4 @@
+import { studyStorage } from '../starlight/storage';
 import { useState, useEffect, useLayoutEffect } from 'react';
 import {
   Bookmark,
@@ -18,21 +19,40 @@ import { historyKey, keyOf, topicOf, pinKey, reasons, rates, studyDay } from './
 export function Tracker({ subject }) {
   const [warning, setWarning] = useState('');
   useEffect(() => {
-    let start = Date.now(),
-      last = start;
-    const mark = () => {
+    let start = document.hidden || document.querySelector('[data-no-study][open]') ? 0 : Date.now(),
       last = Date.now();
+    let background = false;
+    const mark = (e) => {
+      if (
+        background ||
+        document.hidden ||
+        e?.isTrusted === false ||
+        document.querySelector('[data-no-study][open]') ||
+        e?.target?.closest?.('.p-greet,[data-no-study]')
+      )
+        return;
+      const now = Date.now();
+      // A gesture just after the idle cutoff must not buy back the time
+      // since the previous flush. Stop the old interval before resuming.
+      if (start && now > last + 90000) flush();
+      last = now;
     };
     const flush = () => {
       const now = Date.now(),
         s = Math.max(0, Math.min(now, last + 90000) - start) / 1000;
       if (s > 0 && start > 0) write(studyDay(subject), Math.round(read(studyDay(subject), 0) + s));
-      start = document.hidden ? 0 : now;
+      start = document.hidden || background || document.querySelector('[data-no-study][open]') ? 0 : now;
     };
     const visibility = () => {
       flush();
       if (!document.hidden) mark();
     };
+    const foreground = ({ detail }) => {
+      background = !detail;
+      visibility();
+    };
+    window.addEventListener('polar-foreground', foreground);
+    window.addEventListener('polar-timer', flush);
     const warn = (e) => setWarning(e.detail);
     window.addEventListener('study-warning', warn);
     document.addEventListener('visibilitychange', visibility);
@@ -42,14 +62,16 @@ export function Tracker({ subject }) {
     const t = setInterval(flush, 10000);
     let ok = true;
     try {
-      localStorage.setItem('penguin.writable', 'yes');
-      localStorage.removeItem('penguin.writable');
+      studyStorage.setItem('penguin.writable', 'yes');
+      studyStorage.removeItem('penguin.writable');
     } catch {
       ok = false;
     }
-    if (!ok) warnStorage('该浏览器无法持久保存记录。请在正常浏览器窗口使用并及时导出。');
+    if (!ok) warnStorage('本机无法保存记录，请检查可用空间并及时导出备份。');
     return () => {
       clearInterval(t);
+      window.removeEventListener('polar-foreground', foreground);
+      window.removeEventListener('polar-timer', flush);
       flush();
       for (const e of events) window.removeEventListener(e, mark);
       window.removeEventListener('study-warning', warn);
@@ -92,7 +114,7 @@ export function FocusToggle({ focus, set }) {
   );
 }
 export function ReadingPrefs() {
-  const [sizes, set] = useState(() => read('sizes', { question: 16, explain: 15, formula: 105 }));
+  const [sizes, set] = useState(() => read('sizes', { question: 18, explain: 16, formula: 105 }));
   useEffect(() => {
     applySizes(sizes);
     write('sizes', sizes);
@@ -127,8 +149,8 @@ export function ReadingPrefs() {
 }
 export function applySizes(s = read('sizes', {})) {
   const style = document.documentElement.style;
-  style.setProperty('--v-question', (Number(s.question) || 16) + 'px');
-  style.setProperty('--v-explain', (Number(s.explain) || 15) + 'px');
+  style.setProperty('--v-question', (Number(s.question) || 18) + 'px');
+  style.setProperty('--v-explain', (Number(s.explain) || 16) + 'px');
   style.setProperty('--v-formula', (Number(s.formula) || 105) + '%');
 }
 export function BookmarkToggle({ subject, id }) {
@@ -143,6 +165,7 @@ export function BookmarkToggle({ subject, id }) {
         const next = yes ? items.filter((x) => x !== id) : [...items, id];
         set(next);
         write(key, next);
+        window.dispatchEvent(new Event('polar-pin'));
       }}
     >
       <Bookmark size={15} fill={yes ? 'currentColor' : 'none'} />
@@ -151,6 +174,12 @@ export function BookmarkToggle({ subject, id }) {
   );
 }
 export function Bookmarks({ subject, articles, open }) {
+  const [, redraw] = useState(0);
+  useEffect(() => {
+    const update = () => redraw((n) => n + 1);
+    window.addEventListener('polar-pin', update);
+    return () => window.removeEventListener('polar-pin', update);
+  }, []);
   const saved = new Set(read(pinKey(subject), []));
   const list = articles.filter((a) => saved.has(a.id));
   return list.length ? (
@@ -189,7 +218,11 @@ export function HintSteps(props) {
         article?.oneLiner || q.hint || article?.steps?.[0],
         q.hint || q.steps?.[0] || article?.steps?.[0],
       ]
-    : [title, (article?.body || '').split('\n').find((s) => s.includes('$')) || article?.tags, firstStep];
+    : [
+        title,
+        (article?.body || '').split('\n').find((s) => s.includes('$')) || article?.tags,
+        firstStep,
+      ];
   return (
     <div className="v-hints">
       {n > 0 && (

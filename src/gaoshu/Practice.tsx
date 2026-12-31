@@ -1,3 +1,5 @@
+import { Steps } from '../starlight/Problems';
+import { Reader } from '../starlight/Penguin';
 import { logAnswer, touch } from '../v8/learning';
 import { QuestionNav, NextQuestion } from '../atlas/QuestionNav';
 import { HintSteps, MathKeys, Reflection } from '../v8/Toolkit';
@@ -399,6 +401,7 @@ export function Practice({
                   <span className="min-w-0 overflow-x-auto">
                     <Tex text={opt} />
                   </span>
+                  {isSel && result === null && <Check className="p-picked" />}
                   {isRight && <Check />}
                   {isWrongSel && <X />}
                 </button>
@@ -429,43 +432,55 @@ export function Practice({
           </div>
         )}
 
-        {result === null && !showExplain && (
-          <HintSteps
-            key={q.id}
-            q={q}
-            article={article}
-            onReveal={() => {
-              setShowExplain(true);
-              setViewed(true);
-            }}
-          />
-        )}
-        {result !== null && (
-          <div ref={feedback} className={`pop hint ${result ? 'ok' : 'bad'}`} role="status">
-            {result ? (
-              viewed ? (
-                '对了。这次看过解析，记为待独立完成——之后独立做对才从错题本移出。'
-              ) : (
-                '对了。'
-              )
+        <div
+          ref={feedback}
+          className={
+            result === null ? 'p-assist' : 'p-assist p-answer-result pop hint ' + (result ? 'ok' : 'bad')
+          }
+          role={result === null ? undefined : 'status'}
+        >
+          {result === null ? (
+            showExplain ? (
+              <span>已查看完整解析</span>
             ) : (
-              <>
-                不对。正确答案：
-                <Tex text={correctText.includes('$') ? correctText : `$${correctText}$`} />
-              </>
-            )}
-          </div>
-        )}
+              <HintSteps
+                key={q.id}
+                q={q}
+                article={article}
+                onReveal={() => {
+                  setShowExplain(true);
+                  setViewed(true);
+                }}
+              />
+            )
+          ) : (
+            <div className="p-answer-text">
+              <b>{result ? (viewed ? '参考后答对' : '回答正确') : '正确答案'}</b>
+              <Tex text={correctText.includes('$') ? correctText : `$${correctText}$`} />
+              {result && viewed && <small>待独立完成。独立做对后才从错题本移出。</small>}
+              {!result && <small>对照下方解析，试着找出错在哪一步。</small>}
+            </div>
+          )}
+          <Reader subject={course.subject} id={q.id} />
+        </div>
 
         {showExplain && (
-          <div className="solution">
-            <Tex text={q.explain} />
+          <Steps
+            q={q}
+            article={article}
+            starred={!!fav?.starred}
+            bank={course.bank}
+            practice={onPractice}
+            toggle={() =>
+              saveFav.mutate({ problemId: q.id, starred: !fav?.starred, note: fav?.note ?? '' })
+            }
+          >
             {article && (
               <button type="button" onClick={() => onOpenArticle(article.id)} className="soft mt-2">
                 <BookOpen size={14} /> 知识点：{article.title}
               </button>
             )}
-          </div>
+          </Steps>
         )}
 
         {result !== null && (

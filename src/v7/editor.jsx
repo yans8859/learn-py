@@ -44,26 +44,26 @@ import {
 import { useApp } from './shared';
 import { download } from './store';
 const style = HighlightStyle.define([
-  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: '#c9aaff' },
+  { tag: [t.keyword, t.operatorKeyword, t.modifier], color: 'var(--kw)' },
   {
     tag: [t.function(t.variableName), t.standard(t.variableName), t.definition(t.variableName)],
-    color: '#73d8ff',
+    color: 'var(--fn)',
   },
-  { tag: [t.string, t.special(t.string)], color: '#93e8bb' },
-  { tag: [t.number, t.bool, t.null], color: '#ffbd85' },
-  { tag: t.comment, color: '#95a8bd', fontStyle: 'italic' },
-  { tag: t.operator, color: '#8adaff' },
+  { tag: [t.string, t.special(t.string)], color: 'var(--str)' },
+  { tag: [t.number, t.bool, t.null], color: 'var(--num)' },
+  { tag: t.comment, color: 'var(--comment)', fontStyle: 'italic' },
+  { tag: t.operator, color: 'var(--op)' },
 ]);
 if (style.module) StyleModule.mount(document, style.module);
 const extTheme = EditorView.theme(
   {
-    '&': { color: '#e6f1ff', background: 'transparent', fontSize: 'var(--code-size)' },
-    '.cm-content': { caretColor: '#91d4ff', padding: '12px 0' },
+    '&': { color: 'var(--code)', background: 'transparent', fontSize: 'var(--code-size)' },
+    '.cm-content': { caretColor: 'var(--kw)', padding: '12px 0' },
     '.cm-line': { padding: '0 14px 0 6px' },
-    '.cm-gutters': { color: '#7387a4', background: 'transparent', border: 'none' },
+    '.cm-gutters': { color: 'var(--comment)', background: 'transparent', border: 'none' },
     '.cm-lineNumbers .cm-gutterElement': { padding: '0 10px 0 12px' },
     '.cm-activeLine,.cm-activeLineGutter': { backgroundColor: '#ffffff09' },
-    '.cm-cursor': { borderLeftColor: '#9ad8ff', borderLeftWidth: '2px' },
+    '.cm-cursor': { borderLeftColor: 'var(--kw)', borderLeftWidth: '2px' },
     '&.cm-focused': { outline: 'none' },
     '.cm-scroller': {
       fontFamily: 'var(--mono)',
@@ -73,7 +73,7 @@ const extTheme = EditorView.theme(
       maxHeight: '54vh',
     },
     '.cm-selectionBackground,&.cm-focused .cm-selectionBackground, ::selection': {
-      backgroundColor: '#385982!important',
+      backgroundColor: 'var(--selection)!important',
     },
     '.cm-tooltip': {
       background: '#233853',
@@ -240,9 +240,7 @@ export function Editor({ initial, value, onChange, onRun, full, toggleFull, stat
       </div>
       <footer>
         <span>
-          <i
-            className={state.startsWith('Python') && !state.includes('准备中') ? 'led' : ''}
-          />
+          <i className={state.startsWith('Python') && !state.includes('准备中') ? 'led' : ''} />
           {state}
         </span>
         <span>
@@ -287,6 +285,9 @@ export function Snippet({ code, numbered = false }) {
   }
   return (
     <div className="snippet">
+      <span className="p-code-title">
+        <Terminal size={17} /> Python
+      </span>
       <button aria-label="复制代码" title="复制代码" onClick={copy}>
         {copied ? <Check /> : <Copy />}
       </button>

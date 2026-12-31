@@ -1469,6 +1469,14 @@ dialog.study-preferences {
 .exam-parts li:nth-child(4) span:before {
   background: #9681d9;
 }
+.exam-weights i:nth-child(5),
+.exam-parts li:nth-child(5) span:before {
+  background: #e0658a;
+}
+.exam-weights i:nth-child(6),
+.exam-parts li:nth-child(6) span:before {
+  background: #7a9e43;
+}
 .exam-plan .exam-parts {
   padding: 0;
   margin: 0;
@@ -1478,7 +1486,7 @@ dialog.study-preferences {
 }
 .exam-plan .exam-parts li {
   display: grid;
-  grid-template-columns: 1fr 1.3fr 0.7fr;
+  grid-template-columns: 1.6fr 1fr 0.55fr;
   align-items: center;
   min-height: 42px;
   margin: 0;
@@ -1723,5 +1731,416 @@ dialog.study-preferences {
   }
   .v-calendar p {
     font-size: 14px;
+  }
+}
+
+/* 手机端尺寸取中间档（2026-12-30 用户截图反馈）：此前手机渲染偏大占屏，
+   这里只在 ≤600px 把字号、间距、卡片与键盘整体收约一成，正文/代码仍可读、
+   主按钮仍 ≥42px、符号键仍可点；桌面与平板不变。题干/解析/代码按用户
+   自己设的字号等比收，不覆盖其设置。 */
+@media (max-width: 600px) {
+  :root[data-theme],
+  :root .gaoshu-root[data-theme] {
+    --radius: 13px;
+  }
+  :root[data-theme] .wrap {
+    width: calc(100% - 24px);
+  }
+  /* 顶栏与底栏 */
+  :root .topbar .wrap {
+    height: 54px;
+  }
+  :root .topbar .brand {
+    font-size: 18px;
+  }
+  :root .topbar .brand svg {
+    width: 33px;
+    height: 33px;
+  }
+  :root .topbar .tools .icon {
+    width: 34px;
+    height: 34px;
+  }
+  :root[data-theme] .topbar .tools .examtop {
+    height: 32px;
+    font-size: 12.5px;
+    padding: 0 9px;
+  }
+  :root nav.mobile button {
+    min-height: 46px;
+    font-size: 11px;
+    padding: 3px 1px;
+  }
+  :root nav.mobile button svg {
+    width: 20px;
+    height: 20px;
+  }
+  /* 通用按钮与页标题 */
+  .primary,
+  .secondary {
+    min-height: 42px;
+    font-size: 14.5px;
+    padding: 0 15px;
+  }
+  .soft {
+    min-height: 35px;
+    font-size: 13.5px;
+    padding: 0 11px;
+  }
+  :root .pageTitle h1 {
+    font-size: 20px;
+  }
+  .catalog-page .pageTitle,
+  .pageTitle {
+    margin: 2px 2px 13px;
+  }
+  /* 首页 */
+  .atlas-home,
+  .atlas-home:has(.a-resume) {
+    gap: 11px;
+    --gutter: 15px;
+  }
+  .atlas-home h2 {
+    font-size: 16px;
+  }
+  .atlas-home .v-switch button {
+    min-height: 33px;
+    font-size: 13.5px;
+  }
+  .atlas-home .atlas-find {
+    flex-basis: 39px;
+    width: 39px;
+    height: 39px;
+  }
+  .hero.polar {
+    min-height: clamp(158px, 42vw, 200px);
+  }
+  .a-copy {
+    padding: 18px 0 18px 18px;
+  }
+  :root .a-copy h1 {
+    font-size: clamp(22px, 5.8vw, 28px);
+    margin: 8px 0 3px;
+  }
+  :root .a-copy h1.long {
+    font-size: clamp(17px, 4.6vw, 23px);
+  }
+  .a-copy .primary {
+    margin-top: 13px;
+    min-height: 37px;
+    font-size: 13.5px;
+    padding: 0 14px;
+  }
+  .v-launch {
+    min-height: 72px;
+    padding: 6px 4px;
+  }
+  .v-launch .tool-mark {
+    width: 30px;
+    height: 30px;
+  }
+  .v-launch b {
+    font-size: 12.5px;
+  }
+  .v-metrics {
+    gap: 9px;
+    padding: 11px var(--gutter) 12px;
+  }
+  .a-figures b {
+    font-size: 19px;
+  }
+  .a-orbit {
+    width: 48px;
+  }
+  .a-orbit b {
+    font-size: 15px;
+  }
+  .trail .a-between {
+    min-height: 52px;
+  }
+  .atlas-home .stop {
+    --pin-size: 30px;
+    min-height: 65px;
+    padding: 9px 9px;
+  }
+  .a-route:not(.a-compact) .stop:not(:last-child) .a-pin::after {
+    height: calc(65px - var(--pin-size) - 9px);
+  }
+  .a-stop-name b {
+    font-size: 14px;
+  }
+  .atlas-home .a-compact .stop {
+    min-height: 46px;
+    padding-block: 7px;
+  }
+  .atlas-home .shortcuts button {
+    min-height: 45px;
+    font-size: 12.5px;
+  }
+  .a-exam b {
+    font-size: 16px;
+  }
+  /* 题库 / 知识库列表 */
+  .catalog .listbox {
+    padding: 12px 12px 4px;
+  }
+  .catalog .listbox .filters .search {
+    min-height: 38px;
+    height: 38px;
+  }
+  .catalog .listbox .filters select {
+    height: 36px;
+    min-height: 36px;
+  }
+  .catalog-kinds .tabs button {
+    min-height: 33px;
+    font-size: 12.5px;
+  }
+  .listbox .questions .qrow {
+    min-height: 61px;
+    padding: 10px 0;
+  }
+  .listbox .qrow .tile {
+    width: 30px;
+    height: 30px;
+  }
+  .listbox .qrow .qname b {
+    font-size: 13.5px;
+  }
+  .articles .article > summary {
+    min-height: 52px;
+    padding: 13px 2px;
+    font-size: 14.5px;
+  }
+  /* 做题页：题目卡 */
+  .gaoshu-root .study-head,
+  .route-practice .study-head {
+    padding: calc(7px + var(--safeTop)) 0 7px;
+  }
+  .route-practice .toolbar {
+    padding: calc(7px + var(--safeTop)) 0 7px;
+  }
+  .toolbar .back,
+  .toolbar .icon,
+  .study-head .back,
+  .study-head .icon {
+    height: 37px;
+  }
+  .toolbar .icon,
+  .study-head .icon {
+    width: 37px;
+  }
+  .study-head button.position {
+    min-height: 37px;
+    font-size: 12.5px;
+  }
+  .study-board .statement {
+    padding: 16px 14px 12px;
+  }
+  .route-practice .statement,
+  .route-test .statement {
+    padding: 14px;
+  }
+  .study-board .statement h1 {
+    font-size: 19px;
+    margin: 8px 0 10px;
+  }
+  .route-practice .statement h1,
+  .route-test .statement h1 {
+    font-size: 19px;
+    margin: 8px 0;
+  }
+  .study-board .statement .qmeta {
+    font-size: 11.5px;
+  }
+  :root .statement .prompt,
+  :root .statement .leading-relaxed,
+  :root .v-stem {
+    font-size: calc(var(--v-question, 16px) * 0.94) !important;
+    line-height: 1.72;
+  }
+  :root .solution,
+  :root .feedback p,
+  :root .big-step-body,
+  :root .v-explain,
+  .v-tips {
+    font-size: calc(var(--v-explain, 15px) * 0.94) !important;
+    line-height: 1.7;
+  }
+  .inputnote {
+    font-size: 13px;
+    margin-top: 9px;
+  }
+  .sample {
+    margin: 11px 0;
+    gap: 7px;
+  }
+  .sample > div {
+    padding: 9px;
+    border-radius: 11px;
+  }
+  .sample pre {
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  .helpers {
+    margin-top: 11px;
+    padding-top: 11px;
+  }
+  .helpers .soft {
+    min-height: 35px;
+    font-size: 12.5px;
+    padding: 0 9px;
+  }
+  .statement .snippet {
+    font-size: 13.5px;
+    line-height: 1.6;
+    padding: 11px 34px 11px 11px;
+    margin: 10px 0;
+  }
+  /* 选择题选项与底部操作条 */
+  .study-board .options,
+  .options {
+    margin-top: 12px;
+    gap: 7px;
+  }
+  :root .opt {
+    min-height: 46px;
+    padding: 8px 11px;
+    gap: 9px;
+    font-size: 14.5px;
+  }
+  :root .opt strong {
+    width: 26px;
+    height: 26px;
+    font-size: 12.5px;
+  }
+  .answer {
+    min-height: 50px;
+    margin-top: 14px;
+  }
+  .choiceBar:not(.examChoice),
+  .workspace:not(.focusMode) .runbar {
+    padding: 8px 12px calc(8px + var(--footer));
+  }
+  :root .study-board .choiceBar > button,
+  .runbar button {
+    min-height: 42px;
+  }
+  .choiceBar .secondary,
+  .choiceBar .primary,
+  .runbar .primary,
+  .runbar .secondary {
+    font-size: 13.5px;
+    padding: 0 10px;
+  }
+  .foot {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .foot button {
+    min-height: 42px;
+    font-size: 13.5px;
+  }
+  /* 编程区：编辑器、符号键盘、执行轨迹 */
+  .above {
+    margin: 0 3px 5px;
+  }
+  .above b {
+    font-size: 14px;
+  }
+  .ide,
+  .snippet {
+    border-radius: 14px;
+  }
+  .idebar {
+    padding: 5px 8px 5px 12px;
+  }
+  .idebar span {
+    font-size: 12.5px;
+  }
+  .idebar button {
+    width: 30px;
+    height: 30px;
+  }
+  .route-practice .workspace:not(.focusMode) .ide .codehost,
+  .route-practice .workspace:not(.focusMode) .ide .cm-scroller,
+  .route-test .workspace:not(.focusMode) .ide .codehost,
+  .route-test .workspace:not(.focusMode) .ide .cm-scroller {
+    min-height: 188px !important;
+  }
+  .ide .cm-editor {
+    font-size: max(13px, calc(var(--code-size, 15px) * 0.93));
+  }
+  .ide .cm-editor .cm-scroller {
+    line-height: 1.62;
+  }
+  .ide .cm-editor .cm-content {
+    padding: 9px 0;
+  }
+  .symbolbar {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  .symbolbar button {
+    min-width: 30px;
+    height: 32px;
+    font-size: 14px;
+    border-radius: 6px;
+  }
+  .ide footer {
+    padding: 3px 11px 9px;
+    font-size: 11px;
+  }
+  .toggleIn {
+    font-size: 13px;
+    padding: 9px 0;
+  }
+  .replay {
+    margin-top: 12px;
+    padding: 11px;
+  }
+  .replay b {
+    font-size: 14px;
+  }
+  .playctrl {
+    margin: 6px 0;
+  }
+  .playctrl button:not(.soft) {
+    min-width: 30px;
+    height: 35px;
+  }
+  .traceLine {
+    padding: 10px 12px;
+  }
+  .traceLine pre {
+    font-size: 13px;
+    margin-top: 5px;
+  }
+  .varlist {
+    gap: 6px;
+    margin: 9px 0;
+  }
+  .varlist span {
+    font-size: 12.5px;
+    padding: 4px 7px;
+  }
+  /* 高数数学键盘与考试头 */
+  .v-keyboard > div {
+    grid-template-columns: repeat(auto-fit, minmax(40px, 1fr));
+    gap: 4px;
+    padding: 6px;
+  }
+  .v-keyboard > div button {
+    min-height: 34px;
+    font-size: 13.5px;
+  }
+  .examhead {
+    padding: 8px 10px 10px;
+  }
+}
+@media (max-width: 355px) {
+  :root[data-theme] .wrap {
+    width: calc(100% - 20px);
   }
 }

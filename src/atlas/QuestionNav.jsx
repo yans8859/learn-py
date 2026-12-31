@@ -117,7 +117,10 @@ export function QuestionNav(props) {
   );
   return (
     <>
-      <div className={'toolbar study-head' + (single ? ' single-question' : '')}>
+      <div
+        className={'toolbar study-head' + (single ? ' single-question' : '')}
+        style={{ '--progress': ((at + 1) * 100) / rows.length + '%' }}
+      >
         <button className="back" type="button" onClick={back} aria-label="返回">
           <ArrowLeft />
           <span>返回</span>

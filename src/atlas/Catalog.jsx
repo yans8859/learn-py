@@ -1,3 +1,7 @@
+import { useSky } from '../starlight/Context';
+import { lastViewed } from '../v8/learning';
+import { Penguin } from '../starlight/Penguin';
+import { Code2, Sigma } from 'lucide-react';
 import { ChevronLeft, ChevronRight, Search, LayoutList } from 'lucide-react';
 import { Tabs, Blank, pad } from '../v7/shared';
 
@@ -7,6 +11,8 @@ const SIZE = 20;
 // the complete filtered set into the practice view, including off-page items.
 export function Catalog(props) {
   const { levels, modes, kinds, all, list, value, change, renderRows, placeholder, clear, side } = props;
+  const { subject, cfg } = useSky();
+  const previous = side && lastViewed(subject, list);
   const pages = Math.ceil(list.length / SIZE);
   const page = Math.min(Math.max(value.page || 1, 1), Math.max(1, pages));
   const offset = (page - 1) * SIZE;
@@ -104,6 +110,28 @@ export function Catalog(props) {
             )}
           </div>
         </div>
+        {previous &&
+          page === 1 &&
+          !value.q &&
+          !value.level &&
+          value.mode === '全部状态' &&
+          value.kind === '全部' && (
+            <button className="p-recent" onClick={() => props.resume(previous)}>
+              {cfg.companion && (
+                <span className="p-folder" aria-hidden="true">
+                  <Penguin small action="idle" still />
+                  <i>{subject === 'python' ? <Code2 /> : <Sigma />}</i>
+                </span>
+              )}
+              <span className="p-again">
+                <small>上次练到</small>
+                <strong>{previous.title}</strong>
+                <span>
+                  继续 <ChevronRight size={16} />
+                </span>
+              </span>
+            </button>
+          )}
         {list.length ? (
           renderRows(rows, offset)
         ) : (

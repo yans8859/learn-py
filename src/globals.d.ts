@@ -24,12 +24,3 @@ declare module "*.py" {
   const src: string;
   export default src;
 }
-// V8 的 .jsx/.js 模块无类型声明，静态版按 any 引入（运行时行为不变）。
-declare module "*.jsx" {
-  const mod: any;
-  export = mod;
-}
-declare module "*.js" {
-  const mod: any;
-  export = mod;
-}

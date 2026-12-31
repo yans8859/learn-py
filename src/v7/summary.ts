@@ -46,10 +46,10 @@ export const SUMMARY_SECTIONS: SummarySection[] = [
       '`range(5)` 是 0、1、2、3、4；`range(1, 10, 2)` 步长 2，取 1、3、5、7、9',
       '`while 条件:` 自己控制停，循环里记得更新变量，不然死循环',
       '`break` 立刻跳出整个循环，`continue` 只跳过这一轮',
-      '简写真假值：0/空字符串/空列表/None 为假，其他为真；`while x:` 就是 `while x != 0:`，详见「简写写法对照」',
       '不知道输入几个数、以 0 结束：`while True:` 读入，读到 0 就 `break`',
+      '简写真假值：0、空字符串、空列表、None 是假，其他是真。`while x:` 就是 `while x != 0:`，`if x % 2:` 是奇数、`if not x % 2:` 是偶数，`if s:` 是字符串非空',
     ],
-    patternIds: ['for-range', 'while-break', 'shorthand-truthy', 'input-until-zero'],
+    patternIds: ['for-range', 'while-break', 'truthy-shorthand', 'input-until-zero'],
   },
   {
     title: '累加、计数、求最值',

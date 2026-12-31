@@ -170,24 +170,13 @@ export function QuickFind(props) {
         setOpen(true);
       }
     };
+    const show = () => setOpen(true);
+    window.addEventListener('open-search', show);
     window.addEventListener('keydown', listen);
-    return () => window.removeEventListener('keydown', listen);
+    return () => {
+      window.removeEventListener('keydown', listen);
+      window.removeEventListener('open-search', show);
+    };
   }, []);
-  return (
-    <>
-      <button
-        type="button"
-        className="atlas-find"
-        aria-label="搜索题目或知识点"
-        title="搜索题目或知识点"
-        aria-keyshortcuts="Control+k Meta+k"
-        onClick={() => setOpen(true)}
-      >
-        <Search />
-        <span>搜索题目或知识点</span>
-        <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
-      </button>
-      {open && <Finder {...props} hide={() => setOpen(false)} />}
-    </>
-  );
+  return <>{open && <Finder {...props} hide={() => setOpen(false)} />}</>;
 }

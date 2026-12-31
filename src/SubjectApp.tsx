@@ -1,5 +1,8 @@
+import { AudioLayer } from './starlight/Audio';
+import { Intro } from './starlight/Panel';
+import { SkyProvider } from './starlight/Context';
 import { Tracker, applySizes } from './v8/Toolkit';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 import { GaoshuApp } from './gaoshu/App';
@@ -13,6 +16,16 @@ import { App as PythonApp } from './v7/V7App';
 applySizes();
 export function SubjectApp() {
   const [subject, setSubject] = useState<Subject>(loadSubject);
+  const [day, setDay] = useState(todayKey());
+  useEffect(() => {
+    const refresh = () => setDay(todayKey());
+    const interval = setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
   const change = (next: Subject) => {
     if (next === subject) return;
     try {
@@ -40,12 +53,14 @@ export function SubjectApp() {
       (attempts ?? []).filter((a) => todayKey(new Date(a.createdAt)) === today).map((a) => a.problemId),
     ).size;
   };
-  const gaoshuToday = useMemo(() => todayOf(gaoshuState.data?.attempts), [gaoshuState.data]);
-  const gaoshu2Today = useMemo(() => todayOf(gaoshu2State.data?.attempts), [gaoshu2State.data]);
+  const gaoshuToday = useMemo(() => todayOf(gaoshuState.data?.attempts), [gaoshuState.data, day]);
+  const gaoshu2Today = useMemo(() => todayOf(gaoshu2State.data?.attempts), [gaoshu2State.data, day]);
 
   return (
-    <>
+    <SkyProvider subject={subject} change={change}>
       <Tracker subject={subject} />
+      <Intro />
+      <AudioLayer />
       {subject !== 'python' ? (
         <GaoshuApp
           key={subject}
@@ -56,6 +71,6 @@ export function SubjectApp() {
       ) : (
         <PythonApp onSubjectChange={change} gaoshuToday={gaoshuToday + gaoshu2Today} />
       )}
-    </>
+    </SkyProvider>
   );
 }

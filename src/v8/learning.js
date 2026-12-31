@@ -17,6 +17,10 @@ export const keyOf = (subject, id) => subject + '.feedback.' + id;
 export const historyKey = (subject, id) => 'log:' + subject + ':' + id;
 export function logAnswer(subject, id, answer, ok, help, detail = {}) {
   const item = { time: Date.now(), answer: String(answer ?? ''), ok, help, ...detail };
+  if (!detail.exam)
+    window.dispatchEvent(
+      new CustomEvent('polar-answer', { detail: { ...item, subject, id, self: !!detail.draft } }),
+    );
   return mutate(historyKey(subject, id), (list) => [item, ...(list || [])]).catch(() => warnStorage());
 }
 export function dayPlus(date, n) {
@@ -39,6 +43,7 @@ export function timeline(attempts) {
       misses: old.misses + Number(!ok),
       ok,
       help: ok && help,
+      assisted: !!(old.assisted || old.help || (ok && help)),
       date,
       lastWrong: ok ? old.lastWrong : date,
       streak: ok && !help ? Math.min(4, old.streak + Number(newDay)) : 0,
@@ -61,17 +66,50 @@ export function dueDay(h, assessment) {
           : gap,
   );
 }
-export function schedule(subject, bank, hist, today = todayKey()) {
+// Keep the V8 due dates. A new variant may only fill a spare slot after due questions.
+export function schedule(subject, bank, hist, today = todayKey(), lookup = read) {
+  const why = {};
   const due = bank
     .filter((q) => hist[q.id])
     .map((q) => {
       const h = hist[q.id],
-        d = dueDay(h, read(keyOf(subject, q.id)));
+        assessment = lookup(keyOf(subject, q.id));
+      const d = dueDay(h, assessment);
+      const cause = reasons.includes(assessment?.reason) ? assessment.reason : '';
+      const reason = !h.ok
+        ? h.misses > 1
+          ? '已错 ' + h.misses + ' 次'
+          : '上次答错'
+        : h.help
+          ? '看过解析，需独立重做'
+          : assessment?.when >= h.date && assessment.rate === 0
+            ? '标记为完全不会'
+            : '间隔复习到期';
+      why[q.id] = [reason, cause, d < today ? '已过复习日' : ''].filter(Boolean).join(' · ');
       return { q, d, h };
     })
     .filter((x) => x.d <= today)
-    .sort((a, b) => a.d.localeCompare(b.d) || b.h.misses - a.h.misses || a.h.date - b.h.date);
-  return { due: due.map((x) => x.q), list: due.slice(0, 5).map((x) => x.q) };
+    .sort(
+      (a, b) =>
+        Number(a.h.ok && !a.h.help) - Number(b.h.ok && !b.h.help) ||
+        b.h.misses - a.h.misses ||
+        a.d.localeCompare(b.d) ||
+        a.h.date - b.h.date,
+    )
+    .map((x) => x.q);
+  const list = due.slice(0, 5);
+  for (const q of due) {
+    if (list.length >= 5) break;
+    const h = hist[q.id];
+    if (!topicOf(q) || (h.ok && !h.help && !h.misses)) continue;
+    const matches = bank.filter((x) => topicOf(x) === topicOf(q) && !hist[x.id] && !list.includes(x));
+    const variant = matches.find((x) => x.kind === q.kind) || matches.find((x) => x.kind !== 'big');
+    if (variant) {
+      why[variant.id] = '同考点变式 · ' + q.title;
+      list.push(variant);
+    }
+  }
+  return { due, list, why };
 }
 export function topics(bank, articles, hist) {
   return articles

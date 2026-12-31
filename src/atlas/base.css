@@ -383,14 +383,3 @@
     max-width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px) - 24px);
   }
 }
-
-/* mobile-compact-20261230: 手机端尺寸收约一成，取中间档 */
-@media (max-width: 600px) {
-  body { font-size: 15px; }
-}
-@media (max-width: 600px) {
-  .statement h1, .qtitle { font-size: 19px; }
-  .symbolbar button { min-width: 30px; height: 32px; }
-  .codehost, .ide .cm-scroller { min-height: 188px !important; }
-  .cm-editor { font-size: 14px; }
-}

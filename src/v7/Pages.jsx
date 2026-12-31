@@ -1,5 +1,8 @@
+import { Review } from '../starlight/Review';
+import { DailyCards } from '../starlight/Flash';
+import { CourseHeading } from '../starlight/CourseHeading';
 import { Dashboard } from '../v8/Hub';
-import { Bookmarks, BookmarkToggle, ReviewSummary } from '../v8/Toolkit';
+import { Bookmarks, BookmarkToggle } from '../v8/Toolkit';
 import { useState, useEffect } from 'react';
 import {
   ChevronRight,
@@ -30,7 +33,7 @@ import {
 } from './summary';
 import { Star, MountainSnow, Snowflake, Gem, Rocket } from 'lucide-react';
 import { awards, starsFor } from './goals';
-import { Catalog, ClearDesk } from '../atlas/Catalog';
+import { Catalog } from '../atlas/Catalog';
 import { Snippet } from './editor';
 const motifs = [Terminal, Repeat2, Braces, Target, Layers, Code2, Boxes, GraduationCap, Trophy];
 const names = [
@@ -172,9 +175,22 @@ export function Library({ level, review }) {
   }, [local]);
   const [f, update] = level || review ? [local, setLocal] : [filters, setFilters];
   const change = (v) => update((prev) => ({ ...prev, ...v }));
-  const modes = review
-    ? ['全部状态', '需复习', '待独立完成']
-    : ['全部状态', '未开始', '已掌握', '需复习', '待独立完成', '已收藏', '有笔记'];
+  if (review)
+    return (
+      <Review
+        bank={bank}
+        articles={PATTERNS}
+        hist={db.history}
+        typeOf={typeOf}
+        notes={db.notes}
+        stars={new Set(db.stars)}
+        practice={(rows, i = 0) => open(rows[i].id, rows)}
+        toBank={() => go('bank')}
+      >
+        {scope.length > 0 && <Weaknesses scope={scope} />}
+      </Review>
+    );
+  const modes = ['全部状态', '未开始', '已掌握', '需复习', '待独立完成', '已收藏', '有笔记'];
   const list = scope.filter((p) => {
     const h = db.history[p.id];
     return (
@@ -195,44 +211,33 @@ export function Library({ level, review }) {
         .includes(f.q.trim().toLowerCase())
     );
   });
-  if (review) list.sort((a, b) => db.history[b.id].date - db.history[a.id].date);
   const next = list.find((p) => !isDone(db.history[p.id])) || list[0];
   const patterns = l ? PATTERNS.filter((p) => p.level === level) : [];
   return (
-    <div className={'narrow library ' + (l ? 'levelpage' : review ? 'review-page' : 'catalog-page')}>
+    <div className={'narrow library ' + (l ? 'levelpage' : 'catalog-page')}>
       {l && <Top label="返回地图" />}
       <div className="pageTitle">
         <div>
           {l && <span className="eyebrow">第 {pad(level)} 关</span>}
-          <h1>{l ? l.name : review ? '错题本' : 'Python 题库'}</h1>
+          {l ? <h1>{l.name}</h1> : <CourseHeading title="题库" />}
           <p>
             {l
               ? l.desc
-              : review
-                ? '独立答对后自动移出'
-                : levels.length +
-                  ' 关 · ' +
-                  required.length +
-                  ' 道必做 · ' +
-                  (bank.length - required.length) +
-                  ' 道选做'}
+              : levels.length +
+                ' 关 · ' +
+                required.length +
+                ' 道必做 · ' +
+                (bank.length - required.length) +
+                ' 道选做'}
           </p>
         </div>
         {next && (
           <button className="primary" onClick={() => open(next.id, list)}>
             <Play size={16} fill="currentColor" />
-            {review ? '开始复习' : l ? '练习本关' : '开始练习'}
+            {l ? '练习本关' : '开始练习'}
           </button>
         )}
       </div>
-      {review && (
-        <ReviewSummary
-          subject="python"
-          bank={bank}
-          hist={db.history}
-          practice={(l) => open(l[0].id, l)}
-        />
-      )}
       {l && (
         <div className="chips">
           <span>
@@ -245,24 +250,20 @@ export function Library({ level, review }) {
           ))}
         </div>
       )}
-      {review && scope.length > 0 && <Weaknesses scope={scope} />}
-      {review && !scope.length ? (
-        <ClearDesk go={() => go('bank')} />
-      ) : (
-        <Catalog
-          levels={l ? null : levels}
-          modes={modes}
-          kinds={types}
-          list={list}
-          all={scope}
-          value={f}
-          change={change}
-          placeholder={l ? '搜索本关题目' : '搜索题目、代码或笔记'}
-          clear={() => change({ mode: '全部状态', level: 0, q: '', kind: '全部', page: 1 })}
-          side={!review && !l}
-          renderRows={(rows) => <ProblemRows list={rows} scope={list} />}
-        />
-      )}
+      <Catalog
+        levels={l ? null : levels}
+        modes={modes}
+        kinds={types}
+        list={list}
+        all={scope}
+        value={f}
+        change={change}
+        placeholder={l ? '搜索本关题目' : '搜索题目、代码或笔记'}
+        clear={() => change({ mode: '全部状态', level: 0, q: '', kind: '全部', page: 1 })}
+        side={!l}
+        resume={(p) => open(p.id, list)}
+        renderRows={(rows) => <ProblemRows list={rows} scope={list} />}
+      />
     </div>
   );
 }
@@ -292,14 +293,9 @@ export function Knowledge() {
       ),
   );
   return (
-    <div className="narrow">
+    <div className="narrow p-knowledge">
+      <CourseHeading title="知识库" />
       <div className="pageTitle">
-        <div>
-          <h1>Python 知识库</h1>
-          <p>
-            {sections.length} 篇速记 · {PATTERNS.length} 个知识点详解
-          </p>
-        </div>
         <label className="search">
           <Search />
           <input
@@ -311,6 +307,7 @@ export function Knowledge() {
           />
         </label>
       </div>
+      {!term && <DailyCards articles={PATTERNS} onOpen={pattern} />}
       <Bookmarks subject="python" articles={PATTERNS} open={pattern} />
       <div className="kinds">
         {['速记', '知识点'].map((m, i) => (

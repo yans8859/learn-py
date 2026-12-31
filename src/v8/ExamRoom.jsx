@@ -1,6 +1,16 @@
+import { FlagQuestion, FlagSummary } from '../starlight/Problems';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Timer, ArrowLeft, Trophy, PenLine, ChevronRight, Pause } from 'lucide-react';
+import {
+  Timer,
+  ArrowLeft,
+  Trophy,
+  PenLine,
+  ChevronRight,
+  Pause,
+  LayoutGrid,
+  ChevronDown,
+} from 'lucide-react';
 import { api } from '../api';
 import { Tex } from '../gaoshu/Tex';
 import { KIND_LABEL } from '../gaoshu/store';
@@ -141,7 +151,8 @@ function Report({ course, exam }) {
                 参考答案　
                 <Tex
                   text={
-                    q.options?.[q.answer] || (q.kind === 'fill' ? '$' + q.answer + '$' : String(q.answer))
+                    q.options?.[q.answer] ||
+                    (q.kind === 'fill' ? '$' + q.answer + '$' : String(q.answer))
                   }
                 />
               </div>
@@ -165,6 +176,7 @@ export function ExamRun({ course, onExit }) {
     current = useRef(null);
   const [now, tick] = useState(Date.now),
     [ask, confirm] = useState(false),
+    [showGrid, toggleGrid] = useState(true),
     [failed, error] = useState(''),
     [result, show] = useState(null);
   const posting = useRef(false),
@@ -377,24 +389,41 @@ export function ExamRun({ course, onExit }) {
       </div>
     );
   return (
-    <div className="narrow pb-24">
+    <div className="narrow pb-24 p-math-exam">
       <div className="toolbar">
-        <button className="back" onClick={onExit}>
+        <button data-leave-exam="true" className="back" onClick={onExit}>
           <Pause />
           暂离
         </button>
-        <b className={left < 180 ? 'bad' : ''}>
-          {pad(Math.floor(left / 60))}:{pad(left % 60)}
-        </b>
+        <b>{course.label}模拟考</b>
         <button className="soft" onClick={() => confirm(true)}>
           交卷 {answered}/{questions.length}
         </button>
       </div>
-      <div className="v-sheetnav">
+      <div className="p-test-clock">
+        <b role="timer" className={left < 180 ? 'bad' : ''}>
+          <Timer size={19} />
+          {pad(Math.floor(left / 60))}:{pad(left % 60)}
+        </b>
+        <button
+          type="button"
+          aria-expanded={showGrid}
+          aria-controls="exam-grid"
+          onClick={() => toggleGrid(!showGrid)}
+        >
+          <LayoutGrid size={18} />
+          答题卡 <ChevronDown size={16} />
+        </button>
+      </div>
+      <div className="p-track">
+        <i style={{ width: (100 * answered) / questions.length + '%' }} />
+      </div>
+      <div id="exam-grid" className="v-sheetnav" hidden={!showGrid}>
         {questions.map(({ id }, i) => (
           <button
             key={id}
-            aria-label={'跳到第 ' + (i + 1) + ' 题'}
+            aria-label={'跳到第 ' + (i + 1) + ' 题' + (sheet.marked?.includes(id) ? ' 已标记' : '')}
+            data-flagged={sheet.marked?.includes(id) || undefined}
             aria-pressed={index === i}
             className={
               (course.byId.get(id).kind === 'big' ? hasInk(answers[id]) : !!answers[id]) ? 'v-done' : ''
@@ -410,6 +439,7 @@ export function ExamRun({ course, onExit }) {
           <span>
             {index + 1} / {questions.length} · {KIND_LABEL[q.kind]} · {questions[index].points} 分
           </span>
+          <FlagQuestion id={q.id} sheet={sheet} change={update} />
         </div>
         <h1>{q.title}</h1>
         <div className="v-stem">
@@ -465,6 +495,7 @@ export function ExamRun({ course, onExit }) {
       </div>
       {ask && (
         <Modal title="确认交卷" close={() => confirm(false)}>
+          <FlagSummary sheet={sheet} ids={questions.map((q) => q.id)} />
           <p>
             已答 {answered}/{questions.length} 题，交卷后不能修改。
             {sheet.mode === 'mixed' ? '下一步对照解答给大题评分。' : ''}

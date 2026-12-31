@@ -1,3 +1,13 @@
+import { studyStorage } from '../starlight/storage';
+import {
+  courseBundle,
+  validBundle,
+  installBundle,
+  exportOptions,
+  validOptions,
+  applyOptions,
+  saveTransient,
+} from '../starlight/transfer';
 import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { api } from '../api';
@@ -99,6 +109,7 @@ function validateExtras(s, rec) {
   for (const [k, x] of Object.entries(rec.settings)) {
     demand(k.startsWith(s + '.'));
     if (k === 'python.drills') demand(Array.isArray(x) && x.every((v) => typeof v === 'string'));
+    else if (k === s + '.compact') demand(typeof x === 'boolean');
     else if (k === s + '.pins') demand(Array.isArray(x) && x.every((v) => typeof v === 'string'));
     else if (k === s + '.last') demand(validId(s, x));
     else if (k.startsWith(s + '.minutes.')) demand(Number.isFinite(x) && x >= 0);
@@ -127,12 +138,21 @@ function validateExtras(s, rec) {
           new Set(x.questions.map((q) => q.id)).size === x.questions.length &&
           x.questions.every((q) => validId(s, q.id) && Number.isInteger(q.points)),
       );
-      const expected = plans[x.mode].parts.flatMap(([kind, n, points]) => Array(n).fill({ kind, points }));
+      const expected = plans[x.mode].parts.flatMap(([kind, n, points]) =>
+        Array(n).fill({ kind, points }),
+      );
       demand(
         x.questions.every(
           (q, i) => group(s).byId.get(q.id).kind === expected[i].kind && q.points === expected[i].points,
         ),
       );
+      if (x.marked != null)
+        demand(
+          Array.isArray(x.marked) &&
+            x.marked.length <= x.questions.length &&
+            new Set(x.marked).size === x.marked.length &&
+            x.marked.every((id) => x.questions.some((q) => q.id === id)),
+        );
       demand(typeof x.ticket === 'string' && x.ticket.length > 0 && x.ticket.length <= 80);
       demand(
         Number.isInteger(x.index) &&
@@ -171,17 +191,22 @@ function parseData(input, subject) {
     demand(input.version === 8 && isObject(input.data));
     const ids = Object.keys(input.data);
     demand(
-      (ids.length === 3 && all.every((s) => ids.includes(s))) || (ids.length === 1 && ids[0] === subject),
+      (ids.length === 3 && all.every((s) => ids.includes(s))) ||
+        (ids.length === 1 && ids[0] === subject),
       '学科不匹配，请切换到对应学科再导入。',
     );
     for (const s of ids) {
       const rec = input.data[s];
       validateExtras(s, rec);
+      if (rec.starlight !== undefined)
+        demand(validBundle(s, rec.starlight), '速记、勋章或彩蛋记录有误，本机原记录未更改。');
       if (s === 'python') {
         demand(Object.keys(rec.content.history || {}).every((id) => validId(s, id)));
         rec.content = restore(JSON.stringify(rec.content));
       } else rec.content = parseMath(group(s), rec.content);
     }
+    if (input.options9 !== undefined)
+      demand(validOptions(input.options9) && ids.length === 3, 'V9 设置无法识别，原记录未更改。');
     if (input.sizes)
       demand(
         [
@@ -208,18 +233,18 @@ async function snapshot(ids) {
     const c = group(s);
     const content = c ? { ...(await c.getState()), app: c.backupApp } : load();
     const settings = Object.fromEntries(
-      Object.keys(localStorage)
+      studyStorage.keys()
         .filter((k) => k.startsWith(prefix + s + '.'))
-        .map((k) => [k.slice(prefix.length), JSON.parse(localStorage.getItem(k))]),
+        .map((k) => [k.slice(prefix.length), JSON.parse(studyStorage.getItem(k))]),
     );
     const files = Object.fromEntries(Object.entries(cache).filter(([k]) => matchKey(s, k)));
     if (c)
       for (const q of c.bank.filter((q) => q.kind === 'big')) {
         const k = 'paper:' + s + ':' + q.id,
-          old = localStorage.getItem('penguin.big.' + s + '.' + q.id);
+          old = studyStorage.getItem('penguin.big.' + s + '.' + q.id);
         if (!files[k] && old) files[k] = JSON.parse(old);
       }
-    data[s] = { content, settings, files };
+    data[s] = { content, settings, files, starlight: courseBundle(s) };
   }
   return {
     app: 'penguin-study',
@@ -227,28 +252,36 @@ async function snapshot(ids) {
     exportedAt: new Date().toISOString(),
     data,
     sizes: read('sizes'),
+    ...(ids.length === 3 ? { options9: exportOptions() } : {}),
   };
 }
 export async function clearExtras(subject) {
   for (const scope of scopes(subject)) await replaceEntries(scope, {});
-  for (const k of Object.keys(localStorage))
-    if (k.startsWith(prefix + subject + '.') || k.startsWith('penguin.big.' + subject + '.'))
-      localStorage.removeItem(k);
+  for (const k of studyStorage.keys())
+    if (
+      k.startsWith(prefix + subject + '.') ||
+      k.startsWith('penguin.big.' + subject + '.') ||
+      k.startsWith('penguin.v9.' + subject + '.')
+    )
+      studyStorage.removeItem(k);
 }
 async function apply(data) {
   for (const [s, x] of Object.entries(data.data)) {
     if (s === 'python') {
       const count = offline() ? 0 : (await api.getProgress({})).attempts.length;
-      localStorage.setItem(KEY, JSON.stringify(x.content));
-      localStorage.setItem('penguin.python.v6.serverSynced', String(count));
+      studyStorage.setItem(KEY, JSON.stringify(x.content));
+      studyStorage.setItem('penguin.python.v6.serverSynced', String(count));
     } else await group(s).importState(x.content);
     if (!data.legacy) {
       await clearExtras(s);
+      if (x.starlight) installBundle(s, x.starlight);
       for (const [k, v] of Object.entries(x.settings)) demand(write(k, v), '本机存储不足。');
       for (const scope of scopes(s)) await replaceEntries(scope, x.files);
     }
   }
-  if (!data.legacy && data.sizes) write('sizes', data.sizes);
+  if (!data.legacy && data.sizes) demand(write('sizes', data.sizes), '阅读偏好未能写入。');
+  if (data.options9 || !data.data.python?.starlight)
+    applyOptions(data.options9, data.data.python?.content);
 }
 export function Backup({ subject }) {
   const el = useRef();
@@ -287,8 +320,9 @@ export function Backup({ subject }) {
   }
   async function restoreAll() {
     lock(true);
-    let prev;
+    let prev, restoreTransient;
     try {
+      restoreTransient = saveTransient(Object.keys(staged.data));
       const snap = await snapshot(Object.keys(staged.data));
       prev = parseData(JSON.parse(JSON.stringify(snap)), subject);
       await apply(staged);
@@ -298,6 +332,7 @@ export function Backup({ subject }) {
       if (prev)
         try {
           await apply(prev);
+          restoreTransient();
           m += '已恢复原记录。';
         } catch {
           download('企鹅刷题-导入前备份.json', JSON.stringify(prev));
@@ -310,10 +345,9 @@ export function Backup({ subject }) {
   }
   return (
     <div className="v-backup">
-      <h3>进度与备份</h3>
       <p>
         {offline()
-          ? '离线版只在当前浏览器保存，换设备或清理浏览器前请导出。'
+          ? '进度只保存在本机。清理浏览器数据或换设备前请先导出。V8 的备份可以在这里导入。'
           : '空间同步作答进度。Python 草稿、手写过程、错因和学习日历保存在本机，换设备前请导出。'}
       </p>
       <div className="v-flex">
@@ -348,8 +382,9 @@ export function Backup({ subject }) {
                 : v.content.attempts.length + ' 次作答'}
             </p>
           ))}
+          {staged.options9 && <p>将同时导入三科共用设置及装扮，保留本机的生日设置。</p>}
           <p>
-            将覆盖所列科目的进度{staged.legacy ? '' : '、本机草稿及历史记录'}。
+            将覆盖所列科目的进度{staged.legacy ? '' : '、本机草稿、历史、速记与勋章记录'}。
             {!offline() && '高数会替换空间记录，Python 备份仅恢复到本机。'}
           </p>
           <div className="v-flex">

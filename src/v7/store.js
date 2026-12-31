@@ -1,9 +1,12 @@
+import { studyStorage } from '../starlight/storage';
 import { bank, byId, shuffle, typeOf } from './bank';
 export const KEY = 'penguin.python.v7';
 export const today = (d = new Date()) =>
-  [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join(
-    '-',
-  );
+  [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, '0'),
+    String(d.getDate()).padStart(2, '0'),
+  ].join('-');
 export function daysAgo(n) {
   const d = new Date();
   d.setDate(d.getDate() - n);
@@ -27,7 +30,7 @@ export const fresh = () => ({
 });
 export function load() {
   try {
-    const data = localStorage.getItem(KEY) || localStorage.getItem('penguin.python.v6');
+    const data = studyStorage.getItem(KEY) || studyStorage.getItem('penguin.python.v6');
     return data ? restore(data) : fresh();
   } catch {
     return fresh();
@@ -48,6 +51,7 @@ export function record(db, p, ok, help = false, date = Date.now()) {
         : 0,
     ok,
     help: ok && help,
+    assisted: !!(old.assisted || old.help || (ok && help)),
     date,
   };
   const done = [...new Set([...(db.days[day] || []), id])];
@@ -56,101 +60,159 @@ export function record(db, p, ok, help = false, date = Date.now()) {
 export const isDone = (h) => !!(h?.ok && !h.help);
 export const redo = (h) => !!h && !isDone(h);
 export const seed = () => 1 + Math.floor(Math.random() * 99999);
-// 期末结构卷：25 单选 + 5 编程（五类各一）。编程按考点分池，
-// 池大小 基础11/选择7/循环11/函数7/组合26；try/file/判题系统题不入池。
+// 期末结构（2026-12-31 用户告知）：25 道单选 + 5 道编程，编程五类各一道。
+// 编程题按核心考点归入五类，每类抽一道；try/except、文件读写、航站牌
+// 格式校验不属于这五类，不进模拟考抽题池（题库本身不动，平时照常刷）。
 export const EXAM_CATS = ['基础数据类型', '选择', '循环', '函数', '组合数据类型'];
-const CAT_PATTERNS = {
-  基础数据类型: ['io-basics', 'digit-extract', 'reverse', 'filter-chars'],
-  选择: ['branch', 'max-min', 'flag', 'prime'],
-  循环: ['for-range', 'input-until-zero', 'while-break', 'count', 'split-int', 'factorial', 'fibonacci'],
-  函数: ['function', 'func-adv', 'recursion', 'sort-key-lambda'],
+export const PROGRAM_POOLS = {
+  // int/float/str 的基本运算、拆数字、字符串基本处理与格式化
+  基础数据类型: [
+    'p-two-sum',
+    'p-digit-product',
+    'p-digit-sum',
+    'p-digit-count',
+    'p-reverse-string',
+    'ice-p3',
+    'p-hex-filter',
+    'v6-3',
+    'p-map-avg2',
+    'v6-6',
+    'p9-digit-chinese',
+  ],
+  // if/elif 分段与判断型（回文、素数、在不在）
+  选择: ['p-odd-even', 'p-grade', 'v6-1', 'ice-p1', 'p-palindrome', 'p-prime', 'p-find-flag'],
+  // for/while 累加、计数、数列与逐字遍历
+  循环: [
+    'p-sum-n',
+    'p-countdown',
+    'p-print-line',
+    'p-square-sum',
+    'p-sum-until-zero',
+    'v6-2',
+    'p-factorial',
+    'p-fib',
+    'p-count-positive',
+    'ice-p4',
+    'p-char-count',
+  ],
+  // 定义函数、参数、return 与递归（含原题 my_sum / func / makeForm）
+  函数: [
+    'p-function-sum',
+    'p-function-prime',
+    'p-func-default-args',
+    'p-recursion-fact',
+    'p9-my-sum',
+    'p9-dot-product',
+    'p9-make-form',
+  ],
+  // 列表、字典、集合、元组式的组合数据处理
   组合数据类型: [
-    'char-count',
-    'dict-count',
-    'matrix',
-    'map-filter',
-    'comprehension',
-    'builtins',
-    'slice-adv',
-    'fstring-format',
-    'set-ops',
-    'str-methods',
-    'dict-adv',
-    'enumerate-zip',
-    'matrix-comp',
+    'p-even-filter',
+    'p-avg-filter',
+    'p-max-min',
+    'p-dict-count',
+    'v6-4',
+    'p-matrix-row-sum',
+    'v6-5',
+    'p-comp-squares',
+    'p-comp-even-square',
+    'p-builtins-stats',
+    'p-top3',
+    'p-filter-count',
+    'p-sort-by-len',
+    'p-dedup-sorted',
+    'p-join-replace',
+    'p-common-set',
+    'p-best-student',
+    'p-rank-enumerate',
+    'v6-7',
+    'p-word-freq-sort',
+    'ice-p7',
+    'p-zip-report',
+    'p-matrix-transpose',
+    'p-exam-combo',
+    'p9-judge-scores',
+    'p9-judge-scores-space',
   ],
 };
-export function examCatOf(p) {
-  if (p.id === 'p-builtins-stats') return '函数'; // 内置函数统计归函数类
-  for (const cat of EXAM_CATS) if (CAT_PATTERNS[cat].includes(p.patternId)) return cat;
-  return null;
+export const catOfProgram = (id) => EXAM_CATS.find((cat) => PROGRAM_POOLS[cat].includes(id)) || null;
+// 单选每题 2 分（25×2=50），编程每题 10 分（5×10=50），满分 100。
+// 旧版 10 题卷的报告仍按每题 10 分算，历史成绩不缩水。
+export function examScore(results) {
+  if (results.length !== 30) return results.filter((x) => x.ok).length * 10;
+  return results.reduce(
+    (sum, x) => sum + (x.ok ? (byId[x.id]?.kind === 'program' ? 10 : 2) : 0),
+    0,
+  );
 }
 export function newExam(duration) {
-  // 单选：只抽必做选择题，按关卡分层轮抽、同考点最多 2 道。
+  // 25 道单选：只抽选择题（不含找错/填空），按关卡题量比例分层，
+  // 同一考点最多 2 道，避免一张卷子全是字符串方法。
   const pool = bank.filter((p) => !p.optional && typeOf(p) === '选择');
   const byLevel = new Map();
-  for (const p of pool) {
-    if (!byLevel.has(p.level)) byLevel.set(p.level, []);
-    byLevel.get(p.level).push(p);
+  for (const p of pool) byLevel.set(p.level, [...(byLevel.get(p.level) || []), p]);
+  const quotas = [...byLevel.entries()].map(([level, list]) => {
+    const exact = (25 * list.length) / pool.length;
+    return { level, list: shuffle(list, seed()), n: Math.floor(exact), frac: exact % 1 };
+  });
+  let left = 25 - quotas.reduce((sum, q) => sum + q.n, 0);
+  for (const q of [...quotas].sort((a, b) => b.frac - a.frac)) {
+    if (!left) break;
+    q.n++;
+    left--;
   }
-  for (const [lv, list] of byLevel) byLevel.set(lv, shuffle(list, seed()));
   const picked = [],
+    skipped = [],
     patternCount = {};
-  let progressed = true;
-  while (picked.length < 25 && progressed) {
-    progressed = false;
-    for (const lv of [...byLevel.keys()].sort((a, b) => a - b)) {
-      if (picked.length >= 25) break;
-      const list = byLevel.get(lv);
-      const idx = list.findIndex((p) => (patternCount[p.patternId] || 0) < 2);
-      if (idx < 0) continue;
-      const [p] = list.splice(idx, 1);
-      picked.push(p);
+  for (const q of quotas)
+    for (const p of q.list) {
+      if (picked.filter((x) => x.level === q.level).length >= q.n) break;
+      if ((patternCount[p.patternId] || 0) >= 2) {
+        skipped.push(p);
+        continue;
+      }
       patternCount[p.patternId] = (patternCount[p.patternId] || 0) + 1;
-      progressed = true;
+      picked.push(p);
+    }
+  const rest = shuffle(
+    [...skipped, ...pool.filter((x) => !picked.includes(x) && !skipped.includes(x))],
+    seed(),
+  ).sort((a, b) => Number((patternCount[a.patternId] || 0) >= 2) - Number((patternCount[b.patternId] || 0) >= 2));
+  for (const p of rest) {
+    if (picked.length >= 25) break;
+    if (!picked.includes(p)) {
+      patternCount[p.patternId] = (patternCount[p.patternId] || 0) + 1;
+      picked.push(p);
     }
   }
-  const cats = {};
-  const programIds = EXAM_CATS.map((cat) => {
-    const options = shuffle(
-      bank.filter((p) => !p.optional && p.kind === 'program' && examCatOf(p) === cat),
-      seed(),
-    );
-    cats[options[0].id] = cat;
-    return options[0].id;
-  });
+  const choices = shuffle(picked.slice(0, 25), seed()).map((p) => p.id);
+  const programs = EXAM_CATS.map(
+    (cat) =>
+      shuffle(
+        PROGRAM_POOLS[cat].filter((id) => byId[id]?.kind === 'program' && !byId[id].optional),
+        seed(),
+      )[0],
+  );
   return {
-    ids: [...picked.map((p) => p.id), ...programIds],
-    cats,
+    ids: [...choices, ...programs],
+    cats: [...choices.map(() => null), ...EXAM_CATS],
     answers: {},
     duration,
     until: Date.now() + 60000 * duration,
     at: 0,
   };
 }
-export function examScore(results) {
-  if (results.length === 30)
-    return (
-      results.slice(0, 25).filter((x) => x.ok).length * 2 +
-      results.slice(25).filter((x) => x.ok).length * 10
-    );
-  return results.filter((x) => x.ok).length * 10; // 旧版 10 题卷
-}
 export function finish(db) {
   const exam = db.exam;
   if (!exam) return db;
   let d = db;
-  const results = exam.ids.map((id) => {
+  const results = exam.ids.map((id, i) => {
     const a = exam.answers[id];
     const ok = !!a?.ok;
     d = record(d, byId[id], ok);
-    return { id, ok, answered: !!a, text: a?.text || '' };
+    return { id, ok, answered: !!a, text: a?.text || '', cat: exam.cats?.[i] || catOfProgram(id) };
   });
-  return {
-    ...d,
-    exam: null,
-    report: { results, cats: exam.cats || {}, date: Date.now(), duration: exam.duration },
-  };
+  return { ...d, exam: null, report: { results, date: Date.now(), duration: exam.duration } };
 }
 function string(v, max = 50000) {
   return typeof v === 'string' ? v.slice(0, max) : '';
@@ -213,6 +275,7 @@ export function restore(text) {
         ok: h.ok,
         date: new Date(h.date).getTime(),
         help: !!h.help,
+        assisted: !!(h.assisted || h.help),
         streak: Number.isSafeInteger(h.streak)
           ? Math.max(0, Math.min(5, h.streak))
           : Number(h.ok && !h.help),
@@ -227,6 +290,7 @@ export function restore(text) {
   for (const [k, v] of Object.entries(src.days))
     if (/^\d{4}-\d\d-\d\d$/.test(k) && Array.isArray(v)) d.days[k] = [...new Set(v.filter(valid))];
   const e = src.exam;
+  // 新卷 30 题；旧版 10 题卷若正考到一半，恢复后照常考完，不丢进度。
   if (
     e &&
     Array.isArray(e.ids) &&
@@ -240,16 +304,15 @@ export function restore(text) {
   ) {
     d.exam = {
       ids: e.ids,
-      cats: plain(e.cats)
-        ? Object.fromEntries(
-            Object.entries(e.cats).filter(([k, v]) => valid(k) && EXAM_CATS.includes(v)),
-          )
-        : {},
+      cats: e.ids.map((id, i) =>
+        EXAM_CATS.includes(e.cats?.[i]) ? e.cats[i] : catOfProgram(id),
+      ),
       until: e.until,
       duration: Number(e.duration) || 60,
       at: e.at,
       answers: {},
     };
+    if (Array.isArray(e.marked)) d.exam.marked = e.ids.filter((id) => e.marked.includes(id));
     for (const id of e.ids)
       if (e.answers?.[id]) {
         const a = e.answers[id];
@@ -268,16 +331,12 @@ export function restore(text) {
     d.report = {
       date: Number(src.report.date) || Date.now(),
       duration: Number(src.report.duration) || 60,
-      cats: plain(src.report.cats)
-        ? Object.fromEntries(
-            Object.entries(src.report.cats).filter(([k, v]) => valid(k) && EXAM_CATS.includes(v)),
-          )
-        : {},
       results: src.report.results.map((r) => ({
         id: r.id,
         ok: !!r.ok,
         answered: !!r.answered,
         text: string(r.text),
+        cat: EXAM_CATS.includes(r.cat) ? r.cat : catOfProgram(r.id),
       })),
     };
   }
