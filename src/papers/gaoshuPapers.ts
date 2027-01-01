@@ -13,11 +13,10 @@ const paper1: MathPaper = {
   title: '固定卷 1',
   focus: '等价无穷小、分段连续与夹逼，压轴变上限积分求极值',
   questions: [
-    mc(1, 1, 1, 'equiv', 'sin5x 的等价', r`$\lim\limits_{x\to0}\dfrac{\sin 5x}{x}=$（　）`,
-      ['$0$', '$1$', '$5$', r`$\dfrac15$`], 2,
-      r`套路：$x\to0$ 时 $\sin(\text{小量})\sim\text{小量本身}$，小量是 $5x$。
-$\sin5x\sim5x$，原式 $=\lim\dfrac{5x}{x}=5$。`,
-      'limit(sin(5*x)/x,x,0)|5'),
+    mc(1, 1, 1, 'equiv', '找错 · 等价无穷小', r`当 $x\to0$ 时，下列等价关系错误的是（　）`,
+      [r`$\sin3x\sim3x$`, r`$\ln(1+2x)\sim2x$`, r`$e^{2x}-1\sim2x$`, r`$1-\cos x\sim x^2$`], 3,
+      r`套路：等价表里系数不能丢、阶数不能错。$\sin u\sim u$、$\ln(1+u)\sim u$、$e^u-1\sim u$，代入 $u=3x$ 或 $2x$ 前三项都对。
+$1-\cos x\sim\dfrac{x^2}{2}$，少了系数 $\dfrac12$，所以第四项错误。`),
     mc(1, 2, 1, 'lhopital', '指数展开型极限', r`$\lim\limits_{x\to0}\dfrac{e^x-1-x}{x^2}=$（　）`,
       ['$0$', r`$\dfrac12$`, '$1$', '$2$'], 1,
       r`套路：相减后等价替换失效，用展开 $e^x=1+x+\dfrac{x^2}{2}+o(x^2)$。
@@ -79,7 +78,7 @@ $F'(x)=\sin(x^2)\cdot(x^2)'=2x\sin x^2$。`),
     mb(1, 16, 1, 'taylor', '极限大题 · tan 展开',
       r`求极限 $\lim\limits_{x\to0}\dfrac{\tan x-x}{x^3}$，写出完整过程。`,
       r`$\dfrac13$`,
-      r`套路：相减型极限用泰勒展开到第一个不消掉的阶，或洛必达两次。`,
+      r`套路：相减型极限用泰勒展开到第一个不消掉的阶，或洛必达一次再用等价无穷小 $\tan x\sim x$。`,
       [
         [2, r`认型：$x\to0$ 时分子分母都趋于 $0$，是 $\dfrac00$ 型；$\tan x\sim x$ 相减后主部消掉，不能直接等价替换。`],
         [5, r`路线一（泰勒）：用展开 $\tan x=x+\dfrac{x^3}{3}+o(x^3)$，分子 $=\dfrac{x^3}{3}+o(x^3)$，约掉 $x^3$ 得极限 $\dfrac13$。路线二（洛必达）：求导得 $\dfrac{\sec^2x-1}{3x^2}=\dfrac{\tan^2x}{3x^2}$，由 $\tan x\sim x$ 得极限 $\dfrac13$。两条路线任选其一写完整，本步满分。`],
@@ -163,11 +162,11 @@ $\dfrac{dy}{dt}=3t^2$，$\dfrac{dx}{dt}=2t$，比值 $=\dfrac{3t}{2}$，$t=2$ �
       [r`存在 $\xi\in(0,1)$ 使 $f'(\xi)=0$`, r`对一切 $x$ 有 $f'(x)=0$`, '$f$ 是常数', r`存在 $\xi$ 使 $f(\xi)=0$`], 0,
       r`套路：这正是罗尔定理的三个条件，结论是至少存在一点导数为零。
 注意是「存在一点」，不是处处导数为零，更推不出 $f$ 是常数。`),
-    mc(2, 7, 5, 'integral-basic', '反正切积分', r`$\int\dfrac{dx}{4+x^2}=$（　）`,
-      [r`$\dfrac12\arctan\dfrac{x}{2}+C$`, '$\\arctan x+C$', r`$\dfrac14\arctan\dfrac{x}{2}+C$`, '$\\ln(4+x^2)+C$'], 0,
-      r`套路：先缩放化成标准形：$\int\dfrac{dx}{4+x^2}=\dfrac14\int\dfrac{dx}{1+(x/2)^2}=\dfrac12\arctan\dfrac{x}{2}+C$。
-基本表 $\int\dfrac{dx}{1+x^2}=\arctan x+C$，分母有常数先处理常数。`,
-      'diff(atan(x/2)/2,x)|1/(4+x**2)'),
+    mc(2, 7, 5, 'integral-basic', '找错 · 基本积分公式', r`下列基本积分表公式错误的是（　）`,
+      [r`$\int\dfrac{dx}{1+x^2}=\arctan x+C$`, r`$\int\dfrac{dx}{\sqrt{1-x^2}}=\arcsin x+C$`, r`$\int\tan x\,dx=\ln|\cos x|+C$`, r`$\int e^x\,dx=e^x+C$`], 2,
+      r`套路：拿不准的公式求导验回去。$\left(\ln|\cos x|\right)'=\dfrac{-\sin x}{\cos x}=-\tan x$，符号反了。
+正确的是 $\int\tan x\,dx=-\ln|\cos x|+C$；其余三条都是基本表公式。`,
+      'diff(-log(cos(x)),x)|tan(x)'),
     mc(2, 8, 5, 'substitution', '三角换元积分', r`$\int\dfrac{dx}{\sqrt{4-x^2}}=$（　）`,
       [r`$\arcsin\dfrac{x}{2}+C$`, r`$\dfrac12\arcsin\dfrac{x}{2}+C$`, r`$\arctan\dfrac{x}{2}+C$`, r`$-\dfrac{1}{\sqrt{4-x^2}}+C$`], 0,
       r`套路：认公式 $\int\dfrac{dx}{\sqrt{a^2-x^2}}=\arcsin\dfrac{x}{a}+C$，这里 $a=2$，直接得 $\arcsin\dfrac{x}{2}+C$，前面不带系数。
@@ -195,7 +194,7 @@ $x^3$ 项是 $-\dfrac{x^3}{6}$。`),
     mf(2, 14, 6, 'variable-limit', '变上限填空', r`设 $F(x)=\int_0^x\cos t\,dt$，则 $F'\left(\dfrac{\pi}{2}\right)=$ ____`,
       '0',
       r`套路：$F'(x)=\cos x$，$x=\dfrac\pi2$ 时 $\cos\dfrac\pi2=0$。`),
-    mf(2, 15, 8, 'ode-intro', '一阶线性方程填空', r`微分方程 $y'+y=0$ 满足 $y(0)=2$ 的特解在 $x=1$ 处的值 $y(1)=$ ____（用 e 表示，如 2/e）`,
+    mf(2, 15, 8, 'ode-intro', '一阶线性方程填空', r`微分方程 $y'+y=0$ 满足 $y(0)=2$ 的特解在 $x=1$ 处的值 $y(1)=$ ____（用 e 表示，如 5/e^2）`,
       '2/e',
       r`套路：分离变量 $\dfrac{dy}{y}=-dx$，通解 $y=Ce^{-x}$；$y(0)=2$ 得 $C=2$，$y(1)=2e^{-1}=\dfrac2e$。`,
       undefined, ['2*exp(-1)', '2e^(-1)']),
@@ -284,11 +283,11 @@ $x=1$ 时 $y=1-3=-2$，拐点 $(1,-2)$。`),
       ['$0$', '$1$', '$2$', '$3$'], 1,
       r`套路：存在性用介值定理，唯一性用单调性。$f(0)=1>0$、$f(1)=-1<0$，至少一根。
 $f'(x)=3x^2-3<0$ 在 $(0,1)$ 内恒成立，$f$ 严格递减，至多一根。所以恰有一根。`),
-    mc(3, 7, 5, 'substitution', '凑微分 sin2x', r`$\int\sin2x\,dx=$（　）`,
-      [r`$-\dfrac{\cos2x}{2}+C$`, '$-2\\cos2x+C$', r`$\dfrac{\cos2x}{2}+C$`, '$2\\cos2x+C$'], 0,
-      r`套路：凑微分 $\int\sin2x\,dx=\dfrac12\int\sin2x\,d(2x)=-\dfrac12\cos2x+C$。
-系数 $\dfrac12$ 是内层导数 $2$ 的倒数，别漏。`,
-      'diff(-cos(2*x)/2,x)|sin(2*x)'),
+    mc(3, 7, 5, 'substitution', '找错 · 凑微分的系数', r`用凑微分法求下列不定积分，结果错误的是（　）`,
+      [r`$\int\sin2x\,dx=-\dfrac{\cos2x}{2}+C$`, r`$\int\cos2x\,dx=\dfrac{\sin2x}{2}+C$`, r`$\int e^{2x}\,dx=\dfrac{e^{2x}}{2}+C$`, r`$\int2^x\,dx=2^x+C$`], 3,
+      r`套路：内层是 $2x$ 时，积分后要除以内层导数 $2$，前三条都带了系数 $\dfrac12$。
+$\int2^xdx=\dfrac{2^x}{\ln2}+C$，因为 $\left(2^x\right)'=2^x\ln2$，少除 $\ln2$ 的第四条错误。`,
+      'diff(2**x/log(2),x)|2**x'),
     mc(3, 8, 6, 'variable-limit', '下限变上限', r`设 $F(x)=\int_x^1e^{t^2}\,dt$，则 $F'(x)=$（　）`,
       ['$e^{x^2}$', '$-e^{x^2}$', '$2xe^{x^2}$', '$-2xe^{x^2}$'], 1,
       r`套路：变量在下限，先交换上下限变号：$F(x)=-\int_1^xe^{t^2}dt$，再求导。
@@ -386,10 +385,10 @@ const paper4: MathPaper = {
       ['$1$', '$3$', r`$\dfrac13$`, '$e^3$'], 1,
       r`套路：$e^u-1\sim u$，$e^{3x}-1\sim3x$，原式 $\to3$。`,
       'limit((exp(3*x)-1)/x,x,0)|3'),
-    mc(4, 2, 1, 'lhopital', '无穷远有理式', r`$\lim\limits_{x\to\infty}\dfrac{x^2+1}{2x^2-x}=$（　）`,
-      ['$0$', r`$\dfrac12$`, '$1$', '$2$'], 1,
-      r`套路：分子分母同除最高次 $x^2$：$\dfrac{1+1/x^2}{2-1/x}\to\dfrac12$。
-抓大头：只看最高次项系数比。`,
+    mc(4, 2, 1, 'lhopital', '找错 · 极限结论判断', r`下列极限结论错误的是（　）`,
+      [r`$\lim\limits_{x\to\infty}\dfrac{x^2+1}{2x^2-x}=\dfrac12$`, r`$\lim\limits_{x\to\infty}\dfrac{\sin x}{x}=0$`, r`$\lim\limits_{x\to0}x\sin\dfrac1x=0$`, r`$\lim\limits_{x\to0}\dfrac{\sin x}{x^2}=1$`], 3,
+      r`套路：逐条验。第一条抓最高次项系数比得 $\dfrac12$；第二、三条都是有界量乘无穷小（$\sin x$、$\sin\dfrac1x$ 有界，$\dfrac1x$、$x$ 趋于 $0$），极限为 $0$。
+第四条 $\dfrac{\sin x}{x^2}\sim\dfrac1x$（$x\to0$），无界、极限不存在，不等于 $1$。注意 $\lim\limits_{x\to0}\dfrac{\sin x}{x}=1$ 分母只有一次方。`,
       'limit((x**2+1)/(2*x**2-x),x,oo)|1/2'),
     mc(4, 3, 2, 'deriv-def', '对称差商', r`已知 $f'(x_0)=3$，则 $\lim\limits_{h\to0}\dfrac{f(x_0+h)-f(x_0-h)}{2h}=$（　）`,
       [r`$\dfrac32$`, '$3$', '$6$', '不存在'], 1,
@@ -507,10 +506,14 @@ const paper5: MathPaper = {
       ['$0$', '$1$', r`$\dfrac{\pi}{2}$`, '不存在'], 1,
       r`套路：$x\to0$ 时 $\arcsin x\sim x$，比值 $\to1$。等价表里 $\sin x$、$\tan x$、$\arcsin x$、$\arctan x$ 都与 $x$ 等价。`,
       'limit(asin(x)/x,x,0)|1'),
-    mc(5, 2, 1, 'lhopital', '分子高阶型', r`$\lim\limits_{x\to0}\dfrac{x-\sin x}{x+\sin x}=$（　）`,
-      ['$0$', r`$\dfrac16$`, r`$\dfrac12$`, '$1$'], 0,
-      r`套路：分子 $x-\sin x\sim\dfrac{x^3}{6}$ 是三阶，分母 $x+\sin x\sim2x$ 是一阶，比值 $\sim\dfrac{x^2}{12}\to0$。`,
-      'limit((x-sin(x))/(x+sin(x)),x,0)|0'),
+    mc(5, 2, 1, 'equiv', '找错 · 等价替换的误用', r`下列用等价无穷小求极限的做法错误的是（　）`,
+      [r`$\lim\limits_{x\to0}\dfrac{\sin3x}{x}=3$（用 $\sin3x\sim3x$）`,
+       r`$\lim\limits_{x\to0}\dfrac{\ln(1+2x)}{x}=2$（用 $\ln(1+2x)\sim2x$）`,
+       r`$\lim\limits_{x\to0}\dfrac{e^x-1-x}{x^2}=0$（用 $e^x-1\sim x$）`,
+       r`$\lim\limits_{x\to0}\dfrac{1-\cos x}{x^2}=\dfrac12$（用 $1-\cos x\sim\dfrac{x^2}{2}$）`], 2,
+      r`套路：等价替换只能用在乘除的因子上，相减时主部会消掉、不能直接替换。
+第三条分子 $e^x-1-x\sim\dfrac{x^2}{2}$，极限是 $\dfrac12$ 不是 $0$；其余三条都是乘除结构，替换合法。`,
+      'limit((exp(x)-1-x)/x**2,x,0)|1/2'),
     mc(5, 3, 1, 'discontinuity', '可去间断点', r`函数 $f(x)=\dfrac{e^x-1}{x}$ 在 $x=0$ 处是（　）`,
       ['跳跃间断点', '可去间断点', '无穷间断点', '连续点'], 1,
       r`套路：$x\to0$ 时 $e^x-1\sim x$，$\dfrac{e^x-1}{x}\to1$，极限存在且有限，但 $f(0)$ 无定义。
@@ -549,7 +552,7 @@ const paper5: MathPaper = {
       'e',
       r`套路：$1^\infty$ 型，$\sin x\sim x$，指数 $\dfrac1x$ 正好凑成小量的倒数，极限 $e$。`,
       'limit((1+sin(x))**(1/x),x,0)|E'),
-    mf(5, 12, 8, 'ode-intro', '可分离方程填空', r`微分方程 $y'=2y$ 满足 $y(0)=3$ 的特解在 $x=1$ 处的值 $y(1)=$ ____（用 e 表示，如 3e^2）`,
+    mf(5, 12, 8, 'ode-intro', '可分离方程填空', r`微分方程 $y'=2y$ 满足 $y(0)=3$ 的特解在 $x=1$ 处的值 $y(1)=$ ____（用 e 表示，如 2e^3）`,
       '3e^2',
       r`套路：分离变量 $\dfrac{dy}{y}=2dx$，通解 $y=Ce^{2x}$；$y(0)=3$ 得 $C=3$，$y(1)=3e^2$。`,
       undefined, ['3*exp(2)', '3e**2']),

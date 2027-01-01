@@ -1,9 +1,26 @@
 // 填空判题：数值等价容错。支持分数 1/3、小数 0.3333、pi/π、e、
-// sqrt(2)/√2、ln(2)、乘方 ^、隐式乘法 2pi / 3sqrt(2) / (1/2)pi。
+// sqrt(2)/√2、ln(2)、乘方 ^、隐式乘法 2pi / 3sqrt(2) / (1/2)pi，
+// 以及上标 e²/2⁻¹、俗分数 ½、全角数字字母等 Unicode 等价写法。
 // 表达式类答案（带 x 的）走 accept 列表归一化精确匹配。
 
+const SUPERSCRIPT: Record<string, string> = {
+  '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4',
+  '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-',
+};
+const VULGAR: Record<string, string> = {
+  '½': '(1/2)', '¼': '(1/4)', '¾': '(3/4)', '⅓': '(1/3)',
+  '⅔': '(2/3)', '⅙': '(1/6)', '⅚': '(5/6)', '⅛': '(1/8)',
+};
+
+export function expandUnicodeMath(s: string): string {
+  return s
+    .replace(/[！-～]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, (run) => `^${[...run].map((ch) => SUPERSCRIPT[ch] ?? '').join('')}`)
+    .replace(/[½¼¾⅓⅔⅙⅚⅛]/g, (ch) => VULGAR[ch] ?? ch);
+}
+
 export function normalizeText(s: string): string {
-  return delatex(s)
+  return delatex(expandUnicodeMath(s))
     .replace(/\s+/g, '')
     .replace(/\$/g, '')
     .replace(/，/g, ',')
@@ -46,7 +63,7 @@ export function delatex(s: string): string {
 
 // 安全数值表达式求值（递归下降，不用 eval）
 export function evalNumeric(input: string): number | null {
-  let src = delatex(input)
+  let src = delatex(expandUnicodeMath(input))
     .replace(/×|·/g, '*')
     .replace(/÷/g, '/')
     .replace(/−/g, '-')
