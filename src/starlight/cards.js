@@ -6,6 +6,7 @@ io-basics|输入 5 后，input() 得到的数据是什么类型？|字符串 str
 eval-convert|字符串 "3.5" 怎样转成小数？|float("3.5")|不要用 eval 处理来源不明的输入。
 branch|两个条件都为真，if 和 elif 会执行几段？|只执行 if 这一段|同一条判断链命中后，后面的分支不会再判断。
 while-break|如何跳过本次循环剩下的代码？|continue|break 会结束整个当前循环。
+truthy-shorthand|while x: 和 if not x % 2: 分别是什么意思？x=10 时 while x: x-=1; if not x%2: continue; print(x, end="") 输出什么？|x 非 0 就循环；x 是偶数；输出 97531|0、空字符串、空列表、None 是假，其他是真。奇数余 1 为真，偶数余 0，not 取反为真；end="" 不换行，奇数连成一串。
 accumulator|求和与求积，初值分别是什么？|0 和 1|加 0 不改变和，乘 1 不改变积。
 input-until-zero|用 0 作为输入结束标记，要先统计还是先判断？|先判断是否为 0|遇到 0 就退出，结束标记不参与统计。
 digit-extract|怎样取出正整数 n 的个位，再去掉它？|n % 10，然后 n //= 10|例如 326 的个位是 6，去尾后是 32。

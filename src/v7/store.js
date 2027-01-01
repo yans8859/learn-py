@@ -1,5 +1,6 @@
 import { studyStorage } from '../starlight/storage';
-import { bank, byId, shuffle, typeOf } from './bank';
+import { bank, byId, examById, shuffle, typeOf } from './bank';
+import { PYTHON_PAPERS } from '../papers/pythonPapers';
 export const KEY = 'penguin.python.v7';
 export const today = (d = new Date()) =>
   [
@@ -27,6 +28,9 @@ export const fresh = () => ({
   seeds: {},
   exam: null,
   report: null,
+  // 固定模拟卷历次成绩：[{ paperId, score, date, duration, results }]
+  // 与随机模拟考的 report 分开，固定卷交卷不写 history/错题本。
+  fixedHistory: [],
 });
 export function load() {
   try {
@@ -141,7 +145,7 @@ export const catOfProgram = (id) => EXAM_CATS.find((cat) => PROGRAM_POOLS[cat].i
 export function examScore(results) {
   if (results.length !== 30) return results.filter((x) => x.ok).length * 10;
   return results.reduce(
-    (sum, x) => sum + (x.ok ? (byId[x.id]?.kind === 'program' ? 10 : 2) : 0),
+    (sum, x) => sum + (x.ok ? (examById[x.id]?.kind === 'program' ? 10 : 2) : 0),
     0,
   );
 }
@@ -202,6 +206,21 @@ export function newExam(duration) {
     at: 0,
   };
 }
+// 固定模拟卷：整套题目固定不变（25 单选 + 5 编程五类各一），与随机
+// 抽题的模拟考并存。paperId 标记是哪一套，成绩按套记录在 fixedHistory。
+export function newFixedExam(paperId, duration) {
+  const paper = PYTHON_PAPERS.find((p) => p.id === paperId);
+  if (!paper) return newExam(duration);
+  return {
+    ids: [...paper.choices.map((q) => q.id), ...paper.programs.map((q) => q.id)],
+    cats: [...paper.choices.map(() => null), ...EXAM_CATS],
+    answers: {},
+    duration,
+    until: Date.now() + 60000 * duration,
+    at: 0,
+    paperId,
+  };
+}
 export function finish(db) {
   const exam = db.exam;
   if (!exam) return db;
@@ -209,15 +228,40 @@ export function finish(db) {
   const results = exam.ids.map((id, i) => {
     const a = exam.answers[id];
     const ok = !!a?.ok;
-    d = record(d, byId[id], ok);
+    // 固定卷题目不在刷题题库里，交卷不写 history/错题本/每日计数，
+    // 只记这一套的成绩；随机模拟考照旧逐题记进度。
+    if (!exam.paperId) d = record(d, byId[id], ok);
     return { id, ok, answered: !!a, text: a?.text || '', cat: exam.cats?.[i] || catOfProgram(id) };
   });
-  return { ...d, exam: null, report: { results, date: Date.now(), duration: exam.duration } };
+  const report = {
+    results,
+    date: Date.now(),
+    duration: exam.duration,
+    ...(exam.paperId ? { paperId: exam.paperId } : {}),
+  };
+  if (!exam.paperId) return { ...d, exam: null, report };
+  const entry = {
+    paperId: exam.paperId,
+    score: examScore(results),
+    date: report.date,
+    duration: exam.duration,
+    results,
+  };
+  return {
+    ...d,
+    exam: null,
+    report,
+    fixedHistory: [...(d.fixedHistory || []), entry].slice(-100),
+  };
 }
 function string(v, max = 50000) {
   return typeof v === 'string' ? v.slice(0, max) : '';
 }
 const valid = (id) => typeof id === 'string' && Object.hasOwn(byId, id);
+// 考试/报告里的题目可以是固定卷题目（不在题库 byId 里）；进度、收藏、
+// 每日计数仍只认题库题目，固定卷不会混进错题本。
+const validExam = (id) => typeof id === 'string' && Object.hasOwn(examById, id);
+const validPaper = (id) => PYTHON_PAPERS.some((p) => p.id === id);
 const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
 export function restore(text) {
   const src = JSON.parse(text);
@@ -286,7 +330,7 @@ export function restore(text) {
     if (Number.isInteger(s) && s >= 0 && s <= 100000) d.seeds[k] = s;
   }
   for (const [k, v] of Object.entries(src.drafts))
-    if (k === 'lab' || k === 'lab:input' || valid(k.split(':')[0])) d.drafts[k] = string(v);
+    if (k === 'lab' || k === 'lab:input' || validExam(k.split(':')[0])) d.drafts[k] = string(v);
   for (const [k, v] of Object.entries(src.days))
     if (/^\d{4}-\d\d-\d\d$/.test(k) && Array.isArray(v)) d.days[k] = [...new Set(v.filter(valid))];
   const e = src.exam;
@@ -296,7 +340,7 @@ export function restore(text) {
     Array.isArray(e.ids) &&
     [10, 30].includes(e.ids.length) &&
     new Set(e.ids).size === e.ids.length &&
-    e.ids.every(valid) &&
+    e.ids.every(validExam) &&
     Number.isFinite(e.until) &&
     Number.isInteger(e.at) &&
     e.at >= 0 &&
@@ -311,6 +355,7 @@ export function restore(text) {
       duration: Number(e.duration) || 60,
       at: e.at,
       answers: {},
+      ...(validPaper(e.paperId) ? { paperId: e.paperId } : {}),
     };
     if (Array.isArray(e.marked)) d.exam.marked = e.ids.filter((id) => e.marked.includes(id));
     for (const id of e.ids)
@@ -323,22 +368,44 @@ export function restore(text) {
         };
       }
   }
+  const cleanResults = (results) =>
+    results.map((r) => ({
+      id: r.id,
+      ok: !!r.ok,
+      answered: !!r.answered,
+      text: string(r.text),
+      cat: EXAM_CATS.includes(r.cat) ? r.cat : catOfProgram(r.id),
+    }));
   if (
     Array.isArray(src.report?.results) &&
     [10, 30].includes(src.report.results.length) &&
-    src.report.results.every((r) => valid(r.id))
+    src.report.results.every((r) => validExam(r.id))
   ) {
     d.report = {
       date: Number(src.report.date) || Date.now(),
       duration: Number(src.report.duration) || 60,
-      results: src.report.results.map((r) => ({
-        id: r.id,
-        ok: !!r.ok,
-        answered: !!r.answered,
-        text: string(r.text),
-        cat: EXAM_CATS.includes(r.cat) ? r.cat : catOfProgram(r.id),
-      })),
+      results: cleanResults(src.report.results),
+      ...(validPaper(src.report.paperId) ? { paperId: src.report.paperId } : {}),
     };
+  }
+  if (Array.isArray(src.fixedHistory)) {
+    d.fixedHistory = src.fixedHistory
+      .filter(
+        (h) =>
+          validPaper(h?.paperId) &&
+          Number.isFinite(h.score) &&
+          Array.isArray(h.results) &&
+          h.results.length === 30 &&
+          h.results.every((r) => validExam(r.id)),
+      )
+      .slice(-100)
+      .map((h) => ({
+        paperId: h.paperId,
+        score: h.score,
+        date: Number(h.date) || Date.now(),
+        duration: Number(h.duration) || 60,
+        results: cleanResults(h.results),
+      }));
   }
   return d;
 }

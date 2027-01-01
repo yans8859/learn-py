@@ -33,9 +33,10 @@ import {
   ArrowUpRight,
   ArrowLeft
 } from 'lucide-react';
-import { bank, byId, typeOf, submission, version, grade, shuffle, named } from './bank';
+import { bank, byId, examById, typeOf, submission, version, grade, shuffle, named } from './bank';
+import { PYTHON_PAPERS } from '../papers/pythonPapers';
 import { useApp, Top, Modal, StarButton, Tabs, pad } from './shared';
-import { seed, record, newExam, finish, examScore, EXAM_CATS } from './store';
+import { seed, record, newExam, newFixedExam, finish, examScore, EXAM_CATS } from './store';
 import { examples } from './lab';
 import { Editor, Snippet } from './editor';
 
@@ -107,8 +108,13 @@ export function Practice({ id, exam = false, lab = false }) {
   const [notes, setNotes] = useState(false),
     [solution, setSolution] = useState(false);
   const rnd = exam || lab ? 0 : db.seeds[id] || 0;
-  const q = useMemo(() => (lab ? null : version(byId[id], rnd)), [id, rnd, lab]);
-  const list = scope?.includes(id) ? scope : bank.filter((p) => p.level === q?.level).map((p) => p.id),
+  const q = useMemo(() => (lab ? null : version(examById[id], rnd)), [id, rnd, lab]);
+  // 固定卷题目不在题库里，独立重做时没有「下一题」列表
+  const list = scope?.includes(id)
+    ? scope
+    : byId[id]
+      ? bank.filter((p) => p.level === q?.level).map((p) => p.id)
+      : [id],
     i = list.indexOf(id);
   const key = q?.id + ':seen';
   const assisted = !!db.drafts[key] && !exam;
@@ -129,7 +135,7 @@ export function Practice({ id, exam = false, lab = false }) {
   const restarted = useRef(false);
   useEffect(() => {
     if (exam || lab || restarted.current) return;
-    touch('python', id);
+    if (byId[id]) touch('python', id);
     if (db.history[id] && assisted && (!db.history[id].ok || db.history[id].help)) {
       restarted.current = true;
       again();
@@ -147,10 +153,11 @@ export function Practice({ id, exam = false, lab = false }) {
           : { ...d, exam: { ...d.exam, answers: { ...d.exam.answers, [id]: { ok, text, choice } } } },
       );
       toast('第 ' + (db.exam.at + 1) + ' 题已提交，可在交卷前修改');
-    } else {
+    } else if (byId[id]) {
       void logAnswer('python', q.id, text, ok, assisted);
       update((d) => record(d, q, ok, assisted));
     }
+    // 固定卷题目独立重做只看判题反馈，不写进度/错题本
   };
   if (lab)
     return (
@@ -259,7 +266,7 @@ export function Practice({ id, exam = false, lab = false }) {
             const h = db.history[key];
             return {
               id: key,
-              title: byId[key].title,
+              title: examById[key].title,
               status: !h ? 'new' : !h.ok ? 'wrong' : h.help ? 'pending' : 'done',
             };
           })}
@@ -272,7 +279,7 @@ export function Practice({ id, exam = false, lab = false }) {
           >
             <NotebookPen />
           </button>
-          <StarButton id={id} />
+          {byId[id] && <StarButton id={id} />}
         </QuestionNav>
       )}
       {program ? (
@@ -887,11 +894,13 @@ function Workspace({ lab = false, q, exam = false, save, assisted, rnd, again, a
       <div className="resultBox" ref={target} aria-live="polite">
         {busy && (
           <p className="busy">
-            {state.includes('加载') || state.includes('准备中')
-              ? '正在准备 Python 环境…'
-              : traceMode
-                ? '正在记录变量…'
-                : '正在运行…'}
+            {state.includes('加载')
+              ? '正在下载 Python 环境，首次加载较慢，请稍等…'
+              : state.includes('准备中')
+                ? '正在准备 Python 环境…'
+                : traceMode
+                  ? '正在记录变量…'
+                  : '正在运行…'}
           </p>
         )}
         {result ? (
@@ -1150,6 +1159,11 @@ function Results({ result: r, blind, assisted, jump, again, againLabel }) {
     </div>
   );
 }
+const paperTitle = (paperId) => PYTHON_PAPERS.find((p) => p.id === paperId)?.title;
+const dayLabel = (t) => {
+  const d = new Date(t);
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+};
 export function ExamStart() {
   const { go, db, patch } = useApp(),
     [duration, set] = useState(60);
@@ -1157,6 +1171,22 @@ export function ExamStart() {
     const drafts = Object.fromEntries(Object.entries(db.drafts).filter(([k]) => !k.endsWith(':exam')));
     patch({ exam: newExam(duration), drafts });
     go('test');
+  }
+  function startFixed(paperId) {
+    const drafts = Object.fromEntries(Object.entries(db.drafts).filter(([k]) => !k.endsWith(':exam')));
+    patch({ exam: newFixedExam(paperId, duration), drafts });
+    go('test');
+  }
+  function viewFixed(entry) {
+    patch({
+      report: {
+        results: entry.results,
+        date: entry.date,
+        duration: entry.duration,
+        paperId: entry.paperId,
+      },
+    });
+    go('result');
   }
   return (
     <div className="narrow exam-entry">
@@ -1198,9 +1228,54 @@ export function ExamStart() {
       </div>
       {db.report && (
         <button className="panel last-report" onClick={() => go('result')}>
-          上次成绩 {examScore(db.report.results)} 分 · 查看报告 <ChevronRight />
+          上次成绩 {examScore(db.report.results)} 分
+          {db.report.paperId ? ` · ${paperTitle(db.report.paperId)}` : ' · 随机卷'} · 查看报告{' '}
+          <ChevronRight />
         </button>
       )}
+      <section className="fixed-papers">
+        <h2>固定模拟卷 · 5 套</h2>
+        <p>
+          每套题目固定不变，25 单选 + 5 编程（五类各一），难度和考点按期末卷配平。隔几天重做同一套，看分数涨没涨；成绩按套记录，不进错题本和刷题进度。
+        </p>
+        {PYTHON_PAPERS.map((paper) => {
+          const history = (db.fixedHistory || []).filter((h) => h.paperId === paper.id);
+          const best = history.length ? Math.max(...history.map((h) => h.score)) : null;
+          const last = history[history.length - 1];
+          return (
+            <article className="panel fixed-paper" key={paper.id}>
+              <div className="fixed-paper-head">
+                <h3>{paper.title}</h3>
+                <span>
+                  {history.length
+                    ? `已考 ${history.length} 次 · 最高 ${best} 分 · 最近 ${last.score} 分（${dayLabel(last.date)}）`
+                    : '还没考过'}
+                </span>
+              </div>
+              <p>{paper.focus}</p>
+              {history.length > 0 && (
+                <div className="fixed-history">
+                  {history.map((h, i) => (
+                    <button key={i} className="soft" onClick={() => viewFixed(h)}>
+                      第{i + 1}次 {h.score} 分 · {dayLabel(h.date)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {db.exam ? (
+                <button className="secondary" onClick={() => go('test')}>
+                  先完成进行中的考试
+                </button>
+              ) : (
+                <button className="primary" onClick={() => startFixed(paper.id)}>
+                  <Timer />
+                  {history.length ? '重做这套' : '开始这套'} · {duration} 分钟
+                </button>
+              )}
+            </article>
+          );
+        })}
+      </section>
     </div>
   );
 }
@@ -1318,14 +1393,18 @@ export function Report() {
   const { db, open, go } = useApp(),
     r = db.report.results,
     score = examScore(r),
-    choiceOk = r.filter((x) => x.ok && byId[x.id].kind !== 'program').length,
-    programOk = r.filter((x) => x.ok && byId[x.id].kind === 'program').length;
+    choiceOk = r.filter((x) => x.ok && examById[x.id].kind !== 'program').length,
+    programOk = r.filter((x) => x.ok && examById[x.id].kind === 'program').length;
   return (
     <div className="narrow">
       <Top />
       <div className="panel statement">
         <div className="qmeta">
-          <span>模拟考试报告</span>
+          <span>
+            {db.report.paperId
+              ? `${paperTitle(db.report.paperId)} · 考试报告（${dayLabel(db.report.date)}）`
+              : '模拟考试报告 · 随机卷'}
+          </span>
         </div>
         <h1>
           {score} 分 <small> / 100</small>
@@ -1337,7 +1416,7 @@ export function Report() {
           ，未提交 {r.filter((x) => !x.answered).length} 题。点开每道题可看答案和解析。
         </p>
         {r.map((x, i) => {
-          const p = byId[x.id];
+          const p = examById[x.id];
           return (
             <details className="article report" key={p.id}>
               <summary>
@@ -1365,9 +1444,11 @@ export function Report() {
           );
         })}
         <div className="flex foot">
-          <button className="secondary" onClick={() => go('review')}>
-            打开错题本
-          </button>
+          {!db.report.paperId && (
+            <button className="secondary" onClick={() => go('review')}>
+              打开错题本
+            </button>
+          )}
           <button className="primary" onClick={() => go('exam')}>
             再考一次 <ArrowRight />
           </button>

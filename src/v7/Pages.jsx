@@ -102,7 +102,7 @@ export function Home() {
         openStars={() => goto('已收藏')}
         exam={() => go(db.exam ? 'test' : 'exam')}
         examRunning={!!db.exam}
-        examHint={db.exam ? '考试计时中' : '25 单选 + 5 编程 · 交卷看解析'}
+        examHint={db.exam ? '考试计时中' : '随机卷 + 5 套固定卷 · 25 单选 + 5 编程'}
       />
       {medals && <MedalRoom close={() => showMedals(false)} />}
     </>

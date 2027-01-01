@@ -18,18 +18,41 @@ import { MathKeys, AnswerLog } from './Toolkit';
 import { Paper, hasInk, blankPage } from './Paper';
 import { fetchItem, storeItem, mutate, warnStorage } from './storage';
 import { historyKey } from './learning';
-import { answerForReview, plans, freeze, newPaper, gradeSheet, testKey } from './paperModel';
+import {
+  answerForReview,
+  plans,
+  FIXED_PLAN,
+  freeze,
+  newPaper,
+  newFixedPaper,
+  gradeSheet,
+  testKey,
+} from './paperModel';
 import { Modal } from '../v7/shared';
 import { ExamHeader, ExamPlan } from '../atlas/ExamPage';
 const pad = (n) => String(n).padStart(2, '0');
 function canRead(s, c) {
   return (
     s &&
-    plans[s.mode] &&
-    s.questions?.every((q) => c.byId.has(q.id)) &&
+    (plans[s.mode] || s.mode === 'fixed') &&
+    s.questions?.every((q) => c.examById.has(q.id)) &&
     ['work', 'mark', 'ready'].includes(s.phase)
   );
 }
+const sheetTitle = (s) => s.title || plans[s.mode]?.title || '模拟考';
+const examLabel = (e) => {
+  try {
+    const d = JSON.parse(e.detail);
+    if (d?.paperId) return d.title || '固定卷';
+    if (d?.mode === 'mixed') return '手写综合卷';
+    if (d?.mode === 'standard') return '标准卷';
+  } catch {}
+  return '模拟考';
+};
+const dayLabel = (t) => {
+  const d = new Date(t);
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+};
 export function ExamHome({ course, state, onStart }) {
   const [saved, set] = useState(undefined),
     [busy, lock] = useState(false),
@@ -52,12 +75,30 @@ export function ExamHome({ course, state, onStart }) {
       lock(false);
     }
   }
+  async function startFixed(paper) {
+    lock(true);
+    try {
+      if (!saved) await storeItem(testKey(course), newFixedPaper(paper));
+      onStart();
+    } catch {
+      warnStorage('试卷无法保存。请检查本机存储后再开考。');
+      lock(false);
+    }
+  }
+  const fixedHistory = (paperId) =>
+    state.exams.filter((e) => {
+      try {
+        return JSON.parse(e.detail)?.paperId === paperId;
+      } catch {
+        return false;
+      }
+    });
   return (
     <div className="narrow exam-entry">
       <ExamHeader label={course.label} />
       {saved ? (
         <section className="panel statement">
-          <h2>{plans[saved.mode].title} · 进行中</h2>
+          <h2>{sheetTitle(saved)} · 进行中</h2>
           <p>已保存答题进度。到时将锁定答卷，手写题需对照评分。</p>
           <button className="primary" onClick={() => start(saved.mode)} disabled={busy}>
             {saved.phase === 'mark' ? '继续自评' : '继续考试'}
@@ -90,6 +131,54 @@ export function ExamHome({ course, state, onStart }) {
           ))}
         </div>
       )}
+      <section className="fixed-papers">
+        <h2>固定模拟卷 · 5 套</h2>
+        <p>
+          每套题目固定不变：选择 10×3 + 填空 5×4 + 计算大题 5×10，共 20 题 100 分，
+          {FIXED_PLAN.minutes} 分钟。按期末卷结构配平考点，隔几天重做同一套看分数涨没涨；成绩按套记录，不进错题本和刷题进度。大题可手写或打字，交卷后逐步自评。
+        </p>
+        {course.papers.map((paper) => {
+          const history = fixedHistory(paper.id);
+          const best = history.length ? Math.max(...history.map((h) => h.score)) : null;
+          const last = history[0];
+          return (
+            <article className="panel fixed-paper" key={paper.id}>
+              <div className="fixed-paper-head">
+                <h3>{paper.title}</h3>
+                <span>
+                  {history.length
+                    ? `已考 ${history.length} 次 · 最高 ${best} 分 · 最近 ${last.score} 分（${dayLabel(last.createdAt)}）`
+                    : '还没考过'}
+                </span>
+              </div>
+              <p>{paper.focus}</p>
+              {history.length > 0 && (
+                <div className="fixed-history">
+                  {[...history].reverse().map((h, i) => (
+                    <button key={h.id} className="soft" onClick={() => review(h)}>
+                      第{i + 1}次 {h.score} 分 · {dayLabel(h.createdAt)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {saved ? (
+                <button className="secondary" onClick={() => start(saved.mode)} disabled={busy}>
+                  先完成进行中的考试
+                </button>
+              ) : (
+                <button
+                  className="primary"
+                  disabled={busy || saved === undefined}
+                  onClick={() => startFixed(paper)}
+                >
+                  <Timer />
+                  {history.length ? '重做这套' : '开始这套'} · {FIXED_PLAN.minutes} 分钟
+                </button>
+              )}
+            </article>
+          );
+        })}
+      </section>
       {!!state.exams.length && (
         <section className="panel statement">
           <h2>历史成绩 · 最高 {Math.max(...state.exams.map((x) => x.score))} 分</h2>
@@ -97,7 +186,7 @@ export function ExamHome({ course, state, onStart }) {
             <button key={e.id} className="v-statrow" onClick={() => review(e)}>
               <Trophy size={20} />
               <span>
-                {e.score} 分 · 答对 {e.correctCount}/{e.questionCount}
+                {examLabel(e)} · {e.score} 分 · 答对 {e.correctCount}/{e.questionCount}
                 <small>
                   {new Date(e.createdAt).toLocaleString('zh-CN')} · {Math.round(e.secondsUsed / 60)} 分钟
                 </small>
@@ -125,12 +214,14 @@ function Report({ course, exam }) {
   const items = Array.isArray(data) ? data : data?.items || [];
   return (
     <div>
-      <h2>得分 {exam.score} / 100</h2>
+      <h2>
+        {examLabel(exam)} · 得分 {exam.score} / 100
+      </h2>
       <p>
         答对 {exam.correctCount} / {exam.questionCount} 题 · 点击题目查看解析
       </p>
       {items.map((it, i) => {
-        const q = course.byId.get(it.id);
+        const q = course.examById.get(it.id);
         if (!q) return null;
         const answer = answerForReview(course, it, Array.isArray(data));
         return (
@@ -240,9 +331,12 @@ export function ExamRun({ course, onExit }) {
       return;
     }
     try {
+      // 本机作答历史（含大题草稿）逐题保存供回顾；固定卷服务端只记
+      // 整卷成绩，这里按判分明细存，不影响进度/错题本。
+      const items = JSON.parse(body.exam.detail).items;
       await Promise.all(
-        body.attempts.map((a) => {
-          const q = course.byId.get(a.problemId);
+        items.map((a) => {
+          const q = course.examById.get(a.id);
           const detail =
             q.kind === 'big'
               ? {
@@ -253,7 +347,7 @@ export function ExamRun({ course, onExit }) {
           return mutate(historyKey(course.subject, q.id), (rows) => [
             {
               time: Date.now(),
-              answer: a.answer,
+              answer: a.given,
               ok: a.correct,
               help: false,
               ticket: s.ticket,
@@ -317,9 +411,9 @@ export function ExamRun({ course, onExit }) {
     );
   const { questions, answers, index, phase, checks } = sheet;
   const answered = questions.filter(({ id }) =>
-    course.byId.get(id).kind === 'big' ? hasInk(answers[id]) : !!answers[id],
+    course.examById.get(id).kind === 'big' ? hasInk(answers[id]) : !!answers[id],
   ).length;
-  const q = course.byId.get(questions[index].id),
+  const q = course.examById.get(questions[index].id),
     value = answers[q.id] ?? '';
   const left = Math.max(0, Math.ceil((sheet.until - now) / 1000));
   function answer(x) {
@@ -344,7 +438,7 @@ export function ExamRun({ course, onExit }) {
           </div>
         </div>
         {questions
-          .map(({ id }) => course.byId.get(id))
+          .map(({ id }) => course.examById.get(id))
           .filter((x) => x.kind === 'big')
           .map((x, i) => {
             const ink = hasInk(answers[x.id]),
@@ -395,7 +489,7 @@ export function ExamRun({ course, onExit }) {
           <Pause />
           暂离
         </button>
-        <b>{course.label}模拟考</b>
+        <b>{sheet.title || course.label + '模拟考'}</b>
         <button className="soft" onClick={() => confirm(true)}>
           交卷 {answered}/{questions.length}
         </button>
@@ -426,7 +520,7 @@ export function ExamRun({ course, onExit }) {
             data-flagged={sheet.marked?.includes(id) || undefined}
             aria-pressed={index === i}
             className={
-              (course.byId.get(id).kind === 'big' ? hasInk(answers[id]) : !!answers[id]) ? 'v-done' : ''
+              (course.examById.get(id).kind === 'big' ? hasInk(answers[id]) : !!answers[id]) ? 'v-done' : ''
             }
             onClick={() => jump(i)}
           >
@@ -498,7 +592,9 @@ export function ExamRun({ course, onExit }) {
           <FlagSummary sheet={sheet} ids={questions.map((q) => q.id)} />
           <p>
             已答 {answered}/{questions.length} 题，交卷后不能修改。
-            {sheet.mode === 'mixed' ? '下一步对照解答给大题评分。' : ''}
+            {sheet.mode === 'mixed' || sheet.mode === 'fixed'
+              ? '下一步对照解答给大题评分。'
+              : ''}
           </p>
           <div className="v-flex">
             <button className="secondary" onClick={() => confirm(false)}>

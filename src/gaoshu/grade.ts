@@ -3,7 +3,7 @@
 // 表达式类答案（带 x 的）走 accept 列表归一化精确匹配。
 
 export function normalizeText(s: string): string {
-  return s
+  return delatex(s)
     .replace(/\s+/g, '')
     .replace(/\$/g, '')
     .replace(/，/g, ',')
@@ -20,9 +20,33 @@ export function normalizeText(s: string): string {
     .toLowerCase();
 }
 
+
+// LaTeX 写法归一：\dfrac{1}{2} / \frac12 / \pi / \sqrt{2} / \left( \right)
+// 与普通写法 1/2 / pi / sqrt(2) 等价判分，考生照题面公式抄也能判对。
+export function delatex(s: string): string {
+  let out = s;
+  for (let i = 0; i < 6; i++) {
+    const next = out
+      .replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '(($1)/($2))')
+      .replace(/\\d?frac\s*(\d)\s*(\d)/g, '(($1)/($2))')
+      .replace(/\\sqrt\{([^{}]+)\}/g, 'sqrt($1)')
+      .replace(/\\sqrt\s*(\d+(?:\.\d+)?)/g, 'sqrt($1)');
+    if (next === out) break;
+    out = next;
+  }
+  return out
+    .replace(/\\pi/g, 'pi')
+    .replace(/\\infty/g, 'inf')
+    .replace(/\\left|\\right/g, '')
+    .replace(/\\[,;:! ]/g, '')
+    .replace(/\\cdot/g, '*')
+    .replace(/\\times/g, '*')
+    .replace(/\{([^{}]+)\}/g, '($1)');
+}
+
 // 安全数值表达式求值（递归下降，不用 eval）
 export function evalNumeric(input: string): number | null {
-  let src = input
+  let src = delatex(input)
     .replace(/×|·/g, '*')
     .replace(/÷/g, '/')
     .replace(/−/g, '-')
@@ -95,6 +119,7 @@ export function evalNumeric(input: string): number | null {
       const w = word[0];
       pos += w.length;
       if (w === 'pi') return Math.PI;
+      if (w === 'inf' || w === 'infinity') return Infinity;
       if (w === 'e') return Math.E;
       if (w === 'sqrt' || w === 'ln' || w === 'log' || w === 'exp' || w === 'abs') {
         if (peek() !== '(') throw new Error('fn');
@@ -114,7 +139,7 @@ export function evalNumeric(input: string): number | null {
   }
   try {
     const v = parseExpr();
-    if (pos !== src.length || !Number.isFinite(v)) return null;
+    if (pos !== src.length || Number.isNaN(v)) return null;
     return v;
   } catch {
     return null;
@@ -136,7 +161,8 @@ export function gradeFill(input: string, answer: string, accept?: string[]): boo
     const cv = evalNumeric(cand);
     if (cv === null) continue;
     const tol = Math.max(1e-9, Math.abs(cv) * 2e-4);
-    if (Math.abs(gv - cv) <= tol) return true;
+    if (gv === cv) return true;
+    if (Number.isFinite(gv) && Number.isFinite(cv) && Math.abs(gv - cv) <= tol) return true;
   }
   return false;
 }

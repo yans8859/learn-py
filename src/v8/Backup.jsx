@@ -12,17 +12,20 @@ import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
 import { api } from '../api';
 import { COURSE_UP, COURSE_DOWN } from '../gaoshu/course';
-import { byId } from '../v7/bank';
+import { byId, examById } from '../v7/bank';
 import { KEY, restore, load, download, today } from '../v7/store';
 import { entries, replaceEntries, read, write } from './storage';
 import { labels, reasons } from './learning';
-import { plans } from './paperModel';
+import { plans, FIXED_PLAN } from './paperModel';
 const courses = [COURSE_UP, COURSE_DOWN];
 const all = Object.keys(labels);
 const offline = () => !!window.__PENGUIN_OFFLINE__;
 const prefix = 'penguin.v8.';
 const group = (s) => courses.find((c) => c.subject === s);
 const validId = (s, id) => (s === 'python' ? Object.hasOwn(byId, id) : group(s)?.byId.has(id));
+// 试卷/成绩/作答历史里可以有固定卷题目（不在题库）；进度与收藏仍只认题库。
+const validExamId = (s, id) =>
+  s === 'python' ? Object.hasOwn(examById, id) : group(s)?.examById.has(id);
 const scopes = (s) => ['sheet:', 'paper:', 'log:'].map((x) => x + s + ':');
 const matchKey = (s, k) => scopes(s).some((scope) => k.startsWith(scope));
 const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -95,7 +98,7 @@ function parseMath(c, d) {
       Array.isArray(items) &&
         items.length === e.questionCount &&
         items.every(
-          (x) => c.byId.has(x.id) && typeof x.given === 'string' && typeof x.correct === 'boolean',
+          (x) => c.examById.has(x.id) && typeof x.given === 'string' && typeof x.correct === 'boolean',
         ),
       msg,
     );
@@ -129,21 +132,22 @@ function validateExtras(s, rec) {
         s !== 'python' &&
           id === 'current' &&
           isObject(x) &&
-          Object.hasOwn(plans, x.mode) &&
+          (Object.hasOwn(plans, x.mode) || x.mode === 'fixed') &&
           ['work', 'mark', 'ready'].includes(x.phase),
       );
       demand(
         Array.isArray(x.questions) &&
           x.questions.length === (x.mode === 'mixed' ? 18 : 20) &&
           new Set(x.questions.map((q) => q.id)).size === x.questions.length &&
-          x.questions.every((q) => validId(s, q.id) && Number.isInteger(q.points)),
+          x.questions.every((q) => validExamId(s, q.id) && Number.isInteger(q.points)),
       );
-      const expected = plans[x.mode].parts.flatMap(([kind, n, points]) =>
-        Array(n).fill({ kind, points }),
+      const expected = (x.mode === 'fixed' ? FIXED_PLAN : plans[x.mode]).parts.flatMap(
+        ([kind, n, points]) => Array(n).fill({ kind, points }),
       );
       demand(
         x.questions.every(
-          (q, i) => group(s).byId.get(q.id).kind === expected[i].kind && q.points === expected[i].points,
+          (q, i) =>
+            group(s).examById.get(q.id).kind === expected[i].kind && q.points === expected[i].points,
         ),
       );
       if (x.marked != null)
@@ -164,13 +168,13 @@ function validateExtras(s, rec) {
       );
       for (const [qid, a] of Object.entries(x.answers))
         demand(
-          validId(s, qid) &&
-            (group(s).byId.get(qid).kind === 'big' ? validDraft(a) : typeof a === 'string'),
+          validExamId(s, qid) &&
+            (group(s).examById.get(qid).kind === 'big' ? validDraft(a) : typeof a === 'string'),
         );
       for (const arr of Object.values(x.checks))
         demand(Array.isArray(arr) && arr.every((x) => x === null || typeof x === 'boolean'));
     } else {
-      demand(validId(s, id));
+      demand(validExamId(s, id));
       if (k.startsWith('paper:')) demand(validDraft(x));
       else
         demand(

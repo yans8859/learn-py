@@ -8,6 +8,9 @@ import { LEVELS, type Level, type Q } from "./data/types";
 import { BANK2, byId2 } from "../gaoshu2/data/bank2";
 import { ARTICLES2 } from "../gaoshu2/data/knowledge2";
 import { LEVELS2 } from "../gaoshu2/data/mk";
+import { GAOSHU_PAPERS, gaoshuPaperQuestions } from "../papers/gaoshuPapers";
+import { GAOSHU2_PAPERS, gaoshu2PaperQuestions } from "../papers/gaoshu2Papers";
+import type { MathPaper } from "../papers/mathPaper";
 import type { State } from "./store";
 
 type AttemptArgs = Parameters<typeof api.recordGaoshuAttempt>[0];
@@ -20,6 +23,10 @@ export interface Course {
   label: string;
   bank: Q[];
   byId: Map<string, Q>;
+  // 固定模拟卷（每科 5 套）：题目不在 bank 里，关卡进度/错题本/搜索
+  // 只认 byId；考试与报告用 examById 查题（题库 + 固定卷）。
+  papers: MathPaper[];
+  examById: Map<string, Q>;
   articles: Article[];
   levels: Level[];
   heroSubs: string[];
@@ -45,6 +52,8 @@ export const COURSE_UP: Course = {
   label: "高数上",
   bank: BANK,
   byId,
+  papers: GAOSHU_PAPERS,
+  examById: new Map([...byId, ...gaoshuPaperQuestions.map((q) => [q.id, q] as const)]),
   articles: ARTICLES,
   levels: LEVELS,
   heroSubs: [
@@ -57,7 +66,7 @@ export const COURSE_UP: Course = {
   cheatId: "cheatsheet",
   cheatDesc: "等价无穷小表 · 麦克劳林六展开 · 求导积分表 · p 积分标尺 · 奇偶四句话 · 面积体积弧长公式",
   searchHint: "搜知识点，如 等价无穷小、p 标尺、渐近线…",
-  examSub: "按历年卷结构抽题，交卷后逐题看解析",
+  examSub: "随机卷按历年卷结构抽题，另有 5 套固定卷按套记分",
   about:
     "题型依据历年卷（13-14 到 2025-2026 秋季期末 A 卷）整合的 31 类题型，题目为改数字改面的同型题；你平时练过的定积分应用、区间再现、估值夹逼等同类题嵌在对应关里。",
   backupApp: "gao-shu-ling-ji-chu-shua-ti",
@@ -75,6 +84,8 @@ export const COURSE_DOWN: Course = {
   label: "高数下",
   bank: BANK2,
   byId: byId2,
+  papers: GAOSHU2_PAPERS,
+  examById: new Map([...byId2, ...gaoshu2PaperQuestions.map((q) => [q.id, q] as const)]),
   articles: ARTICLES2,
   levels: LEVELS2,
   heroSubs: [
@@ -86,7 +97,7 @@ export const COURSE_DOWN: Course = {
   cheatId: "cheatsheet2",
   cheatDesc: "微分方程认型 · 梯度方向导数 · 重积分坐标 · 格林高斯斯托克斯 · 级数判别 · 展开式收敛域",
   searchHint: "搜知识点，如 积分因子、梯度、格林公式、收敛域…",
-  examSub: "按期末卷结构抽题，交卷后逐题看解析",
+  examSub: "随机卷按期末卷结构抽题，另有 5 套固定卷按套记分",
   about:
     "下册六章：微分方程、向量与空间解析几何、多元函数微分、重积分、曲线积分与曲面积分、级数与幂级数展开（到函数的幂级数展开为止）。题目为按各章常考题型改数字改面的同型题，与高数上防冷门小包的微分方程擦边题不重复；麦克劳林展开在下册按幂级数展开讲清收敛域。",
   backupApp: "gao-shu-xia-ling-ji-chu-shua-ti",

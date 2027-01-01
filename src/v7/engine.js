@@ -58,7 +58,7 @@ async function prepare() {
 // 不再退回「正在加载」让人以为编辑器卡死；首次加载仍显示「正在加载」。
 let knownVersion;
 export function initialPythonState() {
-  return knownVersion ? 'Python ' + knownVersion + ' · 准备中' : '正在加载';
+  return knownVersion ? 'Python ' + knownVersion + ' · 准备中' : '正在加载 · 首次较慢';
 }
 export function session(onState = () => {}) {
   let worker,
@@ -77,7 +77,14 @@ export function session(onState = () => {}) {
   const ready = new Promise((resolve, reject) => {
     onState(initialPythonState());
     pending = { reject };
-    timer = setTimeout(() => stop('加载超时，请关闭其他占用内存的页面后重试。'), 38000);
+    // 首次加载要下载约 14MB 环境资源，电脑端无缓存、网络慢时
+    // 38 秒不够（手机已缓存时没事，电脑首次就超时）；首次给
+    // 3 分钟，资源进浏览器缓存后重建仍是几秒。已确认过版本
+    // 的重建不下载，给 60 秒足够。
+    timer = setTimeout(
+      () => stop('加载超时，网络较慢时首次下载需要更久，请检查网络后点运行重试。'),
+      knownVersion ? 60000 : 180000,
+    );
     prepare()
       .then(({ url, boot }) => {
         if (closing) return;

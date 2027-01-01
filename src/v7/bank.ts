@@ -3,6 +3,7 @@ import { polar, refine } from './polar';
 import { extra } from './new';
 import { gapProblems } from './gaps';
 import { upgrade } from './upgrades';
+import { pythonPaperById } from '../papers/pythonPapers';
 export { LEVELS, PATTERNS };
 for (const p of PROBLEMS) if (p.kind === 'program') upgrade(p);
 
@@ -133,6 +134,10 @@ function balanceAnswers(list: Problem[]): Problem[] {
 export const bank = balanceAnswers(ordered);
 export const required = bank.filter((p) => !p.optional);
 export const byId = Object.fromEntries(bank.map((p) => [p.id, p]));
+// 固定模拟卷的题目单独存放（papers/pythonPapers），不进 bank：关卡进度、
+// 题库列表、错题本都只认 bank。考试与报告页用 examById 查题，固定卷
+// 题目也能渲染判题，但不会污染进度数据。
+export const examById: Record<string, Problem> = { ...byId, ...pythonPaperById };
 export const typeOf = (q: any) =>
   q.kind === 'program' ? '编程' : q.fillAnswer ? '填空' : q.codeLineNumbers ? '找错' : '选择';
 export const named: Record<string, any[]> = {

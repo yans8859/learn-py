@@ -1551,6 +1551,63 @@ dialog.study-preferences {
   font-size: 15px;
   width: 100%;
 }
+.fixed-papers {
+  margin-top: 26px;
+  display: grid;
+  gap: 14px;
+}
+.fixed-papers > h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.fixed-papers > p {
+  margin: 0;
+  line-height: 1.8;
+  color: var(--muted);
+  font-size: 14px;
+}
+.fixed-paper {
+  padding: 20px 22px;
+  display: grid;
+  gap: 10px;
+  text-align: left;
+}
+.fixed-paper-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.fixed-paper-head h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.fixed-paper-head span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.fixed-paper > p {
+  margin: 0;
+  line-height: 1.75;
+  color: var(--muted);
+  font-size: 14px;
+}
+.fixed-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fixed-history button {
+  min-height: 34px;
+  font-size: 13px;
+}
+.fixed-paper .primary,
+.fixed-paper .secondary {
+  min-height: 45px;
+  justify-self: start;
+  padding: 0 20px;
+}
 @media (max-width: 800px) {
   .exam-entry .exam-intro {
     margin-bottom: 13px;

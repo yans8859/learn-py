@@ -162,7 +162,8 @@ export function App({ onSubjectChange, gaoshuToday = 0 }) {
     const prev = dbRef.current;
     const next = typeof arg === 'function' ? arg(prev) : arg;
     if (next === prev) return;
-    if (prev.exam && !next.exam && next.report && prev.report !== next.report) {
+    // 固定卷交卷不写本机作答历史（题目不在题库里，不进错题本/复习调度）
+    if (prev.exam && !next.exam && next.report && prev.report !== next.report && !next.report.paperId) {
       for (const a of next.report.results)
         void logAnswer('python', a.id, a.text, a.ok, false, { exam: true });
     }
