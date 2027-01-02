@@ -240,8 +240,9 @@ export const SUMMARY_SECTIONS: SummarySection[] = [
       '输入容错标配：while True 里 try 转 int、成功 break、except 提示重试',
       '错误配对：转换失败 ValueError、除零 ZeroDivisionError、下标越界 IndexError、没键 KeyError、没文件 FileNotFoundError',
       'except 只接写明的那种；具体的写前面，Exception 写最后',
+      '看报错三步（traceback）：只看最后一行报错名+原因，再看行号；SyntaxError 漏冒号、NameError 拼写、TypeError 没转类型、ValueError 转不动、IndexError 越界',
     ],
-    patternIds: ['try-except', 'errors'],
+    patternIds: ['try-except', 'traceback', 'errors'],
   },
   {
     title: '进阶三：文件读写（第二梯队）',

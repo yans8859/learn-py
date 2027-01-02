@@ -17,6 +17,11 @@ const OPTIONAL = new Set([
   'p-bubble',
   'p-gcd',
   'p-lcm',
+  // 2027-01-02「看报错三步」配套小题：新增即选做，必做分母仍 202。
+  'c-tb-syntax',
+  'c-tb-name',
+  'c-tb-type',
+  'c-tb-value',
 ]);
 
 // 第 9 关显式顺序：原题程序题打头，紧跟同类找错/默写；

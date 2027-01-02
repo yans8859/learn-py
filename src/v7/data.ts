@@ -1189,6 +1189,32 @@ finally:
       'except 顺序：具体的写前面，Exception 写最后，写反了具体的永远轮不到。还有 try 范围别太大，只包可能出错的那几行。',
   },
   {
+    id: 'traceback',
+    level: 8,
+    title: '看报错三步（traceback）：只看最后一行',
+    oneLiner:
+      '程序崩了会刷一串 traceback（回溯），不用从头读：只看最后一行（报错名 + 原因）和它指的行号。SyntaxError 写法错、NameError 名字没定义、TypeError 类型不对、ValueError 值转不动、IndexError 下标越界。',
+    code: `Traceback (most recent call last):
+  File "main.py", line 2, in <module>
+    print(sum(num) / len(nums))
+              ^^^
+NameError: name 'num' is not defined. Did you mean: 'nums'?`,
+    example: '上面这串报错，错在哪一行、是什么错？',
+    steps: [
+      '第一步，只看最后一行：冒号前面是报错名（NameError），后面是原因（name \'num\' is not defined，名字 num 没定义）。它还顺手给了候选：Did you mean: \'nums\'?——是不是想写 nums？照着改就对了。',
+      '第二步，看行号：File "main.py", line 2 说崩在第 2 行，下面贴出那行代码，^^^ 指着出事的位置 num。先去那一行找，找不到再往上看一行。',
+      '第三步，按报错名照着改（下面五种）。改完再跑一次：一次只修最后一行报的那个，修好可能露出下一个，正常。',
+      'SyntaxError: expected \':\' —— 写法本身错，程序一行都没跑。最常见是 if / for / while / def 那行行尾漏冒号；还有括号不配对、中文标点混进来。补上冒号、配平括号。注意它指的行可能是下一行：上一行漏了右括号，报错会指到下一行。',
+      'NameError: name \'num\' is not defined —— 名字没定义：拼写和定义时对不上，或还没赋值就用。Did you mean 给的候选先看，多半就是它。方法名拼错不是这个，是 AttributeError（endwith、indigit 那种），见第 5 关「常见报错怎么看」。',
+      'TypeError: can only concatenate str (not "int") to str —— 类型不对：n = input() 拿到的是字符串，n + 1 字符串加数字不行。改成 n = int(input())。一看到 TypeError，先想 input() 是不是忘了转。',
+      'ValueError: invalid literal for int() with base 10: \'abc\' —— 类型没错，是内容转不动：int() 转不了 abc。查输入格式对不对；想让程序接住它继续跑，用上一篇的 try/except 接 ValueError。',
+      'IndexError: list index out of range —— 下标越界：长度 3 的列表 a 只有 a[0]、a[1]、a[2]，range(4) 最后取到 a[3] 就崩。改成 range(len(a))，或直接 for x in a 不用下标。',
+      '在函数里崩的，traceback 会有好几层 File：从下往上看，最后一层是真正崩的那行，上面几层是「谁调用了它」。还是只看最后一行 + 最后一层行号。',
+    ],
+    pitfall:
+      '别从第一行读起，也别只看行号不看报错名：行号告诉你在哪，报错名告诉你为什么。还有报错指的行不一定是真凶——漏括号指下一行、变量在前面赋错了值，都会指到后面才崩的那行。',
+  },
+  {
     id: 'file-io',
     level: 8,
     title: '文件读写：open / with / readlines',

@@ -115,4 +115,79 @@ export const gapProblems: Problem[] = [
     explanation:
       '带星号的 b 把剩下的值收成一个列表 [2, 3]，a 拿第一个 1，这样个数对不上也不报错。记住 b 永远是列表，哪怕只剩一个值也是 [3]，一个不剩是 []。',
   },
+  // 2027-01-02 补「看报错三步（traceback）」配套小题：给报错选原因，
+  // 4 道全选做（bank.ts OPTIONAL），不动必做分母 202 与模拟考抽题。
+  {
+    id: 'c-tb-syntax',
+    kind: 'choice',
+    level: 8,
+    stage: '变式',
+    title: '看报错：expected 冒号',
+    patternId: 'traceback',
+    tag: '看报错',
+    prompt: "运行下面的程序，最后一行报错是 SyntaxError: expected ':'。错在哪？",
+    code: "score = int(input())\nif score >= 60\n    print('及格')",
+    options: ['if 那行行尾漏了冒号', 'score 没有先赋值', 'input() 不能转成 int', 'print 少了括号'],
+    answer: 0,
+    explanation:
+      "expected ':' 就是「这里应该有个冒号」：if、for、while、def 那一行结尾都要加冒号，下一行缩进。SyntaxError 是写法错，程序一行都没跑，先查冒号、括号配对和中文标点。",
+  },
+  {
+    id: 'c-tb-name',
+    kind: 'choice',
+    level: 8,
+    stage: '变式',
+    title: '看报错：Did you mean',
+    patternId: 'traceback',
+    tag: '看报错',
+    prompt:
+      "运行下面的程序，最后一行报错是 NameError: name 'num' is not defined. Did you mean: 'nums'? 错在哪？",
+    code: 'nums = [85, 90, 78]\nprint(sum(num) / len(nums))',
+    options: [
+      'sum 不能对列表用',
+      'num 这个名字没定义，是 nums 写错了',
+      'len(nums) 下标越界',
+      '除法不能用 /',
+    ],
+    answer: 1,
+    explanation:
+      'NameError 是名字没定义：定义的是 nums，用的时候写成 num。报错还给了候选 Did you mean: \'nums\'?，先看它，多半就是拼写对不上，改齐就行。',
+  },
+  {
+    id: 'c-tb-type',
+    kind: 'choice',
+    level: 8,
+    stage: '变式',
+    title: '看报错：字符串加数字',
+    patternId: 'traceback',
+    tag: '看报错',
+    prompt:
+      '输入 5 运行下面的程序，最后一行报错是 TypeError: can only concatenate str (not "int") to str。错在哪？',
+    code: 'n = input()\nprint(n + 1)',
+    options: [
+      '1 不能和变量相加',
+      'print 不能打印表达式',
+      'n 是字符串，要先 int() 转换',
+      'input() 少了提示语',
+    ],
+    answer: 2,
+    explanation:
+      'input() 拿到的永远是字符串，字符串 + 数字类型不对，报 TypeError。改成 n = int(input()) 再算。一看到 TypeError，先想 input() 是不是忘了转。',
+  },
+  {
+    id: 'c-tb-value',
+    kind: 'choice',
+    level: 8,
+    stage: '变式',
+    title: '看报错：int 转不动',
+    patternId: 'traceback',
+    tag: '看报错',
+    prompt:
+      "输入 abc 运行下面的程序，最后一行报错是 ValueError: invalid literal for int() with base 10: 'abc'。错在哪？",
+    code: 'n = int(input())\nprint(n * 2)',
+    options: ['int() 只能转一位数', '输入的 abc 不是数字，int 转不动', '变量 n 没定义', '少了冒号'],
+    answer: 1,
+    explanation:
+      '类型没错（字符串本来就能转），是内容 abc 转不动，所以是 ValueError 不是 TypeError。查输入格式；想让程序接住它继续跑，用 try/except 接 ValueError。',
+  },
 ];
