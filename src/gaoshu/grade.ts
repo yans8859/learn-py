@@ -38,15 +38,17 @@ export function normalizeText(s: string): string {
 }
 
 
-// LaTeX 写法归一：\dfrac{1}{2} / \frac12 / \pi / \sqrt{2} / \left( \right)
-// 与普通写法 1/2 / pi / sqrt(2) 等价判分，考生照题面公式抄也能判对。
+// LaTeX 写法归一：\dfrac{1}{2} / \tfrac{1}{2} / \dfrac {1} {2}（带空格）
+// / \frac12 / \pi / e^{-1} / 12\pi / \sqrt{2} / \left( \right) 与普通写法
+// 1/2 / pi / e^(-1) / 12pi / sqrt(2) 等价判分，考生照题面公式抄也能判对；
+// 未约分形（2/4、\dfrac{2}{4}、24pi/2）靠数值等价判对。
 export function delatex(s: string): string {
   let out = s;
   for (let i = 0; i < 6; i++) {
     const next = out
-      .replace(/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/g, '(($1)/($2))')
-      .replace(/\\d?frac\s*(\d)\s*(\d)/g, '(($1)/($2))')
-      .replace(/\\sqrt\{([^{}]+)\}/g, 'sqrt($1)')
+      .replace(/\\[dt]?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, '(($1)/($2))')
+      .replace(/\\[dt]?frac\s*(\d)\s*(\d)/g, '(($1)/($2))')
+      .replace(/\\sqrt\s*\{([^{}]+)\}/g, 'sqrt($1)')
       .replace(/\\sqrt\s*(\d+(?:\.\d+)?)/g, 'sqrt($1)');
     if (next === out) break;
     out = next;
